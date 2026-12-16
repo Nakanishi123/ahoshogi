@@ -1,0 +1,50 @@
+{
+  "name": "ahoshogi",
+  "version": "0.1.0",
+  "description": "Local shogi analysis for browsers and Node.js, with KA2 WASM and interchangeable USI engines",
+  "license": "MIT",
+  "author": "M.Nakanishi",
+  "files": [
+    "dist",
+    "licenses"
+  ],
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "imports": {
+    "#worker": {
+      "node": "./dist/node.js",
+      "default": "./dist/browser.js"
+    }
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/build.js",
+    "prepare": "npm run build",
+    "test": "node --test test/*.test.js",
+    "test:pack": "node test/pack.js",
+    "test:browser": "node test/browser.js",
+    "lint": "oxlint --deny-warnings src scripts test packages/yaneuraou/src packages/yaneuraou/build.js",
+    "format": "oxfmt --write .",
+    "format:check": "oxfmt --check .",
+    "build:all": "npm run build && npm --prefix packages/yaneuraou run build"
+  },
+  "dependencies": {
+    "tsshogi": "2.3.4"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0",
+    "playwright": "1.66.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.4"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "ignorePatterns": [
+    "assets/**",
+    "licenses/**",
+    "**/dist/**",
+    "**/node_modules/**",
+    "packages/yaneuraou/bin/**",
+    "packages/yaneuraou/source/**",
+    "packages/yaneuraou/tools/**",
+    "**/package-lock.json",
+    ".work/**",
+    "artifacts/**"
+  ],
+  "printWidth": 100,
+  "semi": true
+}
