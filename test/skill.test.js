@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createEngine, levels, skillLevels } from "ahoshogi";
-import { yaneuraou } from "../packages/yaneuraou/dist/node.js";
+import { yaneuraou, createEngine, levels, skillLevels } from "ahoshogi";
 
 function scripted(lines, options = {}) {
   const commands = [];

@@ -1,20 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { widthOf, type Options, type UsiWorker } from "./width.js";
-import glue from "../dist/assets/glue.asset.js";
-import thread from "../dist/assets/pthread.asset.js";
-import bridge from "../dist/assets/bridge-code.asset.js";
+import type { BackendOptions, UsiWorker } from "../types.js";
+import { widthOf } from "./width.js";
+import { decode } from "../decode.js";
+import glue from "../assets/glue.asset.js";
+import thread from "../assets/pthread.asset.js";
+import bridge from "../assets/bridge-code.asset.js";
 
-export async function yaneuraou({ model, onLine, onError }: Options): Promise<UsiWorker> {
+export async function yaneuraou({ model, onLine, onError }: BackendOptions): Promise<UsiWorker> {
   if (!globalThis.crossOriginIsolated) {
     throw Error(
       "YaneuraOu needs Cross-Origin-Opener-Policy: same-origin and Cross-Origin-Embedder-Policy: require-corp",
     );
   }
   const width = widthOf(model);
-  const { default: text } = await (width === 2048
-    ? import("../dist/assets/2048.asset.js")
-    : import("../dist/assets/4096.asset.js"));
-  const wasmBinary = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+  const wasmBinary = decode(
+    await (width === 2048 ? import("../assets/2048.asset.js") : import("../assets/4096.asset.js")),
+  );
   const source =
     bridge +
     `

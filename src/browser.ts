@@ -1,5 +1,5 @@
 import type { BackendOptions, UsiWorker } from "./types.js";
-import source from "../dist/assets/worker.asset.js";
+import source from "./assets/worker.asset.js";
 
 export function spawn({
   model,

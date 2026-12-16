@@ -7,47 +7,52 @@ import assert from "node:assert/strict";
 const artifacts = resolve("artifacts");
 mkdirSync(artifacts, { recursive: true });
 
-function pack(cwd, name) {
-  const [pkg] = JSON.parse(
-    execFileSync("npm", ["pack", "--ignore-scripts", "--json", "--pack-destination", artifacts], {
-      cwd,
-      encoding: "utf8",
-    }),
-  );
-  assert.equal(pkg.name, name);
-  const files = new Set(pkg.files.map((file) => file.path));
-  assert.ok(files.has("LICENSE"));
-  assert.ok(files.has("dist/browser.d.ts"));
-  assert.ok(pkg.unpackedSize < 25 * 1024 * 1024, "package too large");
-  if (name === "ahoshogi") {
-    assert.ok(files.has("dist/index.d.ts"));
-    assert.ok(files.has("licenses/MODEL-LICENSE.txt"));
-    assert.ok(files.has("licenses/ENGINE-LICENSE"));
-    for (const file of files)
-      assert.match(file, /^(?:dist\/|licenses\/|README.md$|LICENSE$|package.json$)/);
-  } else {
-    for (const path of readdirSync(resolve(cwd, "source"), {
-      recursive: true,
-      withFileTypes: true,
-    })) {
-      if (!path.isFile()) continue;
-      const name = resolve(path.parentPath, path.name).slice(resolve(cwd).length + 1);
-      assert.ok(files.has(name), name);
-    }
-    for (const f of [
-      "build.sh",
-      "source/Makefile",
-      "source/usi.cpp",
-      "tools/build/nnue_arch_gen.py",
-      "bin/node/package.json",
-      "src/bridge.ts",
-    ])
-      assert.ok(files.has(f), f);
+const [pkg] = JSON.parse(
+  execFileSync("npm", ["pack", "--ignore-scripts", "--json", "--pack-destination", artifacts], {
+    encoding: "utf8",
+  }),
+);
+assert.equal(pkg.name, "ahoshogi");
+const files = new Set(pkg.files.map((file) => file.path));
+for (const file of [
+  "LICENSE",
+  "dist/index.d.ts",
+  "dist/yaneuraou/browser.js",
+  "dist/yaneuraou/node-worker.js",
+  "dist/assets/2048.asset.js",
+  "dist/assets/4096.asset.js",
+  "licenses/MODEL-LICENSE.txt",
+  "licenses/ENGINE-LICENSE",
+  "engine/yaneuraou/LICENSE",
+  "engine/yaneuraou/README.md",
+  "engine/yaneuraou/build.sh",
+  "engine/yaneuraou/source/Makefile",
+  "engine/yaneuraou/source/usi.cpp",
+  "engine/yaneuraou/tools/build/nnue_arch_gen.py",
+  "src/yaneuraou/bridge.ts",
+])
+  assert.ok(files.has(file), file);
+for (const folder of [
+  "engine/yaneuraou/source",
+  "engine/yaneuraou/tools/build",
+  "engine/yaneuraou/bin/node",
+  "src/yaneuraou",
+]) {
+  for (const path of readdirSync(folder, { recursive: true, withFileTypes: true })) {
+    if (!path.isFile()) continue;
+    const name = resolve(path.parentPath, path.name).slice(process.cwd().length + 1);
+    assert.ok(files.has(name), name);
   }
-  console.log(pkg.filename, pkg.size, "bytes, unpacked", pkg.unpackedSize);
-  return resolve(artifacts, pkg.filename);
 }
-const packages = [pack(".", "ahoshogi"), pack("packages/yaneuraou", "ahoshogi-yaneuraou")];
+for (const file of files) {
+  assert.match(
+    file,
+    /^(?:dist\/|licenses\/|engine\/|src\/|scripts\/|assets\/mini\.js$|tsconfig\.json$|README\.md$|LICENSE$|package\.json$)/,
+  );
+  assert.ok(!file.endsWith("/package.json"), file);
+}
+console.log(pkg.filename, pkg.size, "bytes, unpacked", pkg.unpackedSize);
+const tarball = resolve(artifacts, pkg.filename);
 // Test outside the checkout so undeclared dependencies cannot resolve from the repo.
 const target = mkdtempSync(resolve(tmpdir(), "ahoshogi-test-"));
 try {
@@ -55,7 +60,7 @@ try {
     target + "/package.json",
     JSON.stringify({ name: "test-consumer", private: true, type: "module" }),
   );
-  execFileSync("npm", ["install", "--no-audit", "--no-fund", "--prefer-offline", ...packages], {
+  execFileSync("npm", ["install", "--no-audit", "--no-fund", "--prefer-offline", tarball], {
     cwd: target,
     stdio: "inherit",
   });

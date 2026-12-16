@@ -1,6 +1,6 @@
-# ahoshogi-yaneuraou
+# やねうら王
 
-やねうら王のUSI通信アダプターとWASM。GPLv3。モデルは含みません。
+`ahoshogi` に同梱するやねうら王のC++ソースとWASMです。USI接続コードは `src/yaneuraou/` にあります。
 ブラウザでは `Cross-Origin-Opener-Policy: same-origin` と
 `Cross-Origin-Embedder-Policy: require-corp` が必要です。
 
@@ -12,4 +12,4 @@ Closureの無効化を加えた版です。元ソースへの変更は全て `bu
 
 LinuxでGNU Make、Python 3、[emsdk](https://github.com/emscripten-core/emsdk) を用意し、
 3.1.43 を有効にして `bash build.sh browser`、4.0.23 を有効にして
-`bash build.sh node` を実行します。その後 `npm run build` を実行してください。
+`bash build.sh node` を実行します。その後リポジトリのルートで `npm run build` を実行してください。

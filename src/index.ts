@@ -16,6 +16,12 @@ export { levels, skillLevels } from "./skill.js";
 export { models, loadModel } from "./models.js";
 export type * from "./types.js";
 
+/** Load the bundled YaneuraOu backend only when selected. */
+export const yaneuraou: Backend = async (options) => {
+  const backend = await import("#yaneuraou");
+  return backend.yaneuraou(options);
+};
+
 interface Job {
   board: Position;
   info: SearchInfo;

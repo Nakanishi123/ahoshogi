@@ -28,11 +28,10 @@ try {
 
 `backend` を省略すると、本体に同梱したRust製の [rsshogi-nnue-mini](https://github.com/nyoki-mtl/rsshogi-nnue-mini) をKA2とMultiPVに対応させた版が動きます。ブラウザで専用のレスポンスヘッダーは不要です。
 
-C++製のやねうら王を使う場合は `npm install ahoshogi-yaneuraou` で追加します。評価モデルは本体のものを共用します。
+C++製のやねうら王も同梱しています。`backend: yaneuraou` で切り替えられます。ブラウザでは選んだエンジンとモデルに必要なデータを遅延読み込みします。
 
 ```ts
-import { createEngine } from "ahoshogi";
-import { yaneuraou } from "ahoshogi-yaneuraou";
+import { createEngine, yaneuraou } from "ahoshogi";
 
 const engine = await createEngine({ backend: yaneuraou, model: "11mini", level: 5 });
 ```
@@ -47,4 +46,4 @@ const engine = await createEngine({ backend: yaneuraou, model: "11mini", level: 
 
 ## License
 
-`ahoshogi` は [MIT](LICENSE)。同梱物の表示は [licenses](licenses/) にあります。別パッケージの `ahoshogi-yaneuraou` はやねうら王本体、WASM、接続コードを含め GPLv3（同パッケージの `LICENSE`） です。
+標準エンジンと共通APIは [MIT](LICENSE)。やねうら王の [本体・WASM](engine/yaneuraou/) と [接続コード](src/yaneuraou/) は [GPLv3](engine/yaneuraou/LICENSE) です。モデルなどの表示は [licenses](licenses/) にあります。

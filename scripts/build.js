@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { installWorker } from "../dist/worker.js";
+import { bridge } from "../dist/yaneuraou/bridge.js";
 import { createHash } from "node:crypto";
 
 // Lazy ESM chunks keep workers and models usable with zero public-directory setup.
@@ -10,6 +11,7 @@ const emit = (name, data) =>
     "dist/assets/" + name + ".asset.js",
     "export default " + JSON.stringify(data) + ";\n",
   );
+const emitBinary = (name, data) => emit(name, data.toString("base64"));
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const micro = read("micro.ka2");
 const mini = read("mini.ka2");
@@ -36,7 +38,21 @@ for (const [key, bytes] of Object.entries({
   engine: read("engine.wasm"),
   scaled: read("scaled.wasm"),
 })) {
-  emit(key, bytes.toString("base64"));
+  emitBinary(key, bytes);
 }
 const sdk = read("mini.js").toString().replace("export class MiniEngine", "class MiniEngine");
 emit("worker", sdk + "\n" + ";(" + installWorker.toString() + ")()");
+
+// Browser builds share the Emscripten glue. Node loads its .cjs and WASM directly.
+const yaneuraou = "engine/yaneuraou/bin/browser/";
+for (const width of [2048, 4096]) {
+  const base = yaneuraou + width + "/yaneuraou.";
+  emitBinary(String(width), readFileSync(base + "wasm"));
+  for (const file of ["js", "worker.js"]) {
+    const code = readFileSync(base + file, "utf8");
+    if (width === 2048) emit(file === "js" ? "glue" : "pthread", code);
+    else if (code !== readFileSync(yaneuraou + "2048/yaneuraou." + file, "utf8"))
+      throw Error("Unexpected glue difference");
+  }
+}
+emit("bridge-code", bridge.toString());

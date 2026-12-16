@@ -5,9 +5,9 @@
   "ignorePatterns": [
     "assets/**",
     "**/dist/**",
-    "packages/yaneuraou/bin/**",
-    "packages/yaneuraou/source/**",
-    "packages/yaneuraou/tools/**",
+    "engine/yaneuraou/bin/**",
+    "engine/yaneuraou/source/**",
+    "engine/yaneuraou/tools/**",
     ".work/**"
   ]
 }

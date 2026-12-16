@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createHash } from "node:crypto";
 import { Position } from "tsshogi";
-import { createEngine, levels, loadModel, models } from "ahoshogi";
-import { yaneuraou } from "../packages/yaneuraou/dist/node.js";
+import { yaneuraou, createEngine, levels, loadModel, models } from "ahoshogi";
 
 const digests = {
   chinpansy3: "dbd2aded4686f35c45a49764bfddd4e6c685ab0686e0426292a7a85a1d6bfc40",

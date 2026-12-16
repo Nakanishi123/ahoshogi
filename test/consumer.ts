@@ -1,12 +1,12 @@
 import {
   createEngine,
+  yaneuraou,
   skillLevels,
   type SkillLevel,
   type SearchResult,
   type Backend,
   type Model,
 } from "ahoshogi";
-import { yaneuraou } from "ahoshogi-yaneuraou";
 const selected: Model = "chinpansy3";
 const level: SkillLevel = 3;
 const engines: (Backend | undefined)[] = [undefined, yaneuraou];

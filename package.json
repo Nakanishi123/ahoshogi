@@ -2,11 +2,23 @@
   "name": "ahoshogi",
   "version": "0.1.0",
   "description": "Local shogi analysis for browsers and Node.js, with KA2 WASM and interchangeable USI engines",
-  "license": "MIT",
+  "license": "(MIT AND GPL-3.0-only)",
   "author": "M.Nakanishi",
   "files": [
     "dist",
-    "licenses"
+    "licenses",
+    "src",
+    "tsconfig.json",
+    "scripts",
+    "assets/mini.js",
+    "engine/ka2.rs",
+    "engine/multipv.patch",
+    "engine/yaneuraou/LICENSE",
+    "engine/yaneuraou/README.md",
+    "engine/yaneuraou/source",
+    "engine/yaneuraou/tools/build",
+    "engine/yaneuraou/build.sh",
+    "engine/yaneuraou/bin/node"
   ],
   "type": "module",
   "types": "./dist/index.d.ts",
@@ -14,6 +26,10 @@
     "#worker": {
       "node": "./dist/node.js",
       "default": "./dist/browser.js"
+    },
+    "#yaneuraou": {
+      "node": "./dist/yaneuraou/node.js",
+      "default": "./dist/yaneuraou/browser.js"
     }
   },
   "exports": {
@@ -28,11 +44,10 @@
     "test": "node --test test/*.test.js",
     "test:pack": "node test/pack.js",
     "test:browser": "node test/pack.js --browser",
-    "lint": "oxlint --deny-warnings src scripts test packages/yaneuraou/src packages/yaneuraou/build.js",
+    "lint": "oxlint --deny-warnings src scripts test",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
-    "build:all": "npm run build && npm --prefix packages/yaneuraou run build",
-    "pretest": "npm run build:all"
+    "pretest": "npm run build"
   },
   "dependencies": {
     "tsshogi": "2.3.4"

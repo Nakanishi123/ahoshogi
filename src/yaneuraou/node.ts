@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { fork } from "node:child_process";
 import { createInterface } from "node:readline";
-import { widthOf, type Options, type UsiWorker } from "./width.js";
+import type { BackendOptions, UsiWorker } from "../types.js";
+import { widthOf } from "./width.js";
 
-export async function yaneuraou({ model, onLine, onError }: Options): Promise<UsiWorker> {
+export async function yaneuraou({ model, onLine, onError }: BackendOptions): Promise<UsiWorker> {
   const width = widthOf(model);
   // The Node Emscripten build writes USI directly to file descriptor 1.
   const child = fork(new URL("./node-worker.js", import.meta.url), [], {

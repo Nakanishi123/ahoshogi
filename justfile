@@ -9,7 +9,7 @@ _deps:
 
 # Compile TypeScript, emit declarations and bundle the prebuilt WASM and model chunks.
 build: _deps
-    npm run build:all
+    npm run build
 
 lint: _deps
     npm run lint
@@ -21,7 +21,7 @@ fmt: _deps
 test: build
     node --test test/*.test.js
 
-# Install the tarballs into a separate TypeScript project and run a smoke test.
+# Install the tarball into a separate TypeScript project and run a smoke test.
 pack: build
     npm run test:pack
 
@@ -30,9 +30,9 @@ browser: build
 
 ci: lint test browser
 
-# Optional. Activate the emsdk version listed in packages/yaneuraou/README.md first.
+# Optional. Activate the emsdk version listed in engine/yaneuraou/README.md first.
 wasm target="browser":
-    bash packages/yaneuraou/build.sh {{quote(target)}}
+    bash engine/yaneuraou/build.sh {{quote(target)}}
     just build
 
 # Optional. Rebuild the built-in MIT engines from pinned Rust sources.

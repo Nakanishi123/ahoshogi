@@ -23,6 +23,10 @@ for width in 2048 4096; do
   make "${flags[@]}" clean
   make "${flags[@]}" -j"${JOBS:-2}" normal
   mkdir -p "$dest"
-  cp yaneuraou.{js,wasm} "$dest/"
-  if [[ $target == browser ]]; then cp yaneuraou.worker.js "$dest/"; fi
+  cp yaneuraou.wasm "$dest/"
+  if [[ $target == browser ]]; then
+    cp yaneuraou.{js,worker.js} "$dest/"
+  else
+    cp yaneuraou.js "$dest/yaneuraou.cjs"
+  fi
 done
