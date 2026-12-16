@@ -33,31 +33,29 @@ jobs:
           cache: npm
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
       - run: just install
-      - name: Set both package versions from the Git tag
+      - name: Set package version from the Git tag
         if: inputs.release
         shell: bash
         run: |
           version="${GITHUB_REF_NAME#v}"
-          for dir in . packages/yaneuraou; do
-            (cd "$dir" && npm version "$version" --no-git-tag-version --allow-same-version --ignore-scripts)
-          done
+          npm version "$version" --no-git-tag-version --allow-same-version --ignore-scripts
       - run: npx --no-install playwright install --with-deps chromium webkit
       - run: just ci
-      - name: Check release versions before publishing either package
+      - name: Check the tested release tarball
+        id: release
         if: inputs.release
         shell: bash
         run: |
           version="${GITHUB_REF_NAME#v}"
-          for package in ahoshogi ahoshogi-yaneuraou; do
-            tar -xOzf "artifacts/$package-$version.tgz" package/package.json |
-              jq -e --arg pkg "$package" --arg ver "$version" '.name == $pkg and .version == $ver'
-          done
-      - name: Save the tarballs tested by CI
+          tar -xOzf "artifacts/ahoshogi-$version.tgz" package/package.json |
+            jq -e --arg ver "$version" '.name == "ahoshogi" and .version == $ver'
+          echo "file=artifacts/ahoshogi-$version.tgz" >> "$GITHUB_OUTPUT"
+      - name: Save the tarball tested by CI
         if: inputs.release
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: npm-tarballs
-          path: artifacts/*.tgz
+          name: npm-tarball
+          path: ${{ steps.release.outputs.file }}
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
