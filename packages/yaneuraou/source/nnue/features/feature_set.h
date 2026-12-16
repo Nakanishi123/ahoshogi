@@ -1,0 +1,238 @@
+﻿// A class template that represents the input feature set of the NNUE evaluation function
+// NNUE評価関数の入力特徴量セットを表すクラステンプレート
+
+#ifndef NNUE_FEATURE_SET_H_INCLUDED
+#define NNUE_FEATURE_SET_H_INCLUDED
+
+#include "../../config.h"
+
+#if defined(EVAL_NNUE) || defined(EVAL_SFNN)
+
+#include <array>
+#include <string>
+
+#include "../../evaluate.h"
+#include "features_common.h"
+
+namespace YaneuraOu::Eval::NNUE::Features {
+
+// Sort and deduplicate refresh triggers at compile time.
+// 全計算が必要になる条件をコンパイル時に昇順へ並べ、重複を除く。
+// 配列の長さも従来どおり異なる条件の数とし、累積値やFinny Tablesの配置を維持する。
+template<TriggerEvent... Triggers>
+constexpr auto make_refresh_triggers() {
+  constexpr auto sorted = []() {
+    std::array<TriggerEvent, sizeof...(Triggers)> values{{Triggers...}};
+    for (usize i = 1; i < values.size(); ++i) {
+      const auto value = values[i];
+      usize j = i;
+      while (j > 0 && value < values[j - 1]) {
+        values[j] = values[j - 1];
+        --j;
+      }
+      values[j] = value;
+    }
+    return values;
+  }();
+  constexpr usize count = [&]() {
+    usize size = 0;
+    for (usize i = 0; i < sorted.size(); ++i)
+      if (i == 0 || sorted[i] != sorted[i - 1])
+        ++size;
+    return size;
+  }();
+  std::array<TriggerEvent, count> result{};
+  usize size = 0;
+  for (usize i = 0; i < sorted.size(); ++i)
+    if (i == 0 || sorted[i] != sorted[i - 1])
+      result[size++] = sorted[i];
+  return result;
+}
+
+// Base class of feature set
+// 特徴量セットの基底クラス
+template <typename Derived>
+class FeatureSetBase {
+ public:
+  // 特徴量のうち、値が1であるインデックスのリストを取得する
+  template <typename IndexListType>
+  static void append_active_indices(
+      const Position& pos, TriggerEvent trigger, IndexListType active[2]) {
+    for (const auto perspective : COLOR) {
+      Derived::CollectActiveIndices(
+          pos, trigger, perspective, &active[perspective]);
+    }
+  }
+
+  // 特徴量のうち、一手前から値が変化したインデックスのリストを取得する
+  template <typename IndexListType>
+  static void append_changed_indices(
+      const Position& pos, TriggerEvent trigger,
+      IndexListType removed[2], IndexListType added[2], bool reset[2],
+      const Eval::DirtyPiece& dp) {
+    if (dp.count() == 0) return;
+
+    for (const auto perspective : COLOR) {
+      reset[perspective] = false;
+      switch (trigger) {
+        case TriggerEvent::kNone:
+          break;
+        case TriggerEvent::kFriendKingMoved:
+          reset[perspective] =
+              dp.pc == make_piece(perspective, KING);
+          break;
+        case TriggerEvent::kEnemyKingMoved:
+          reset[perspective] =
+              dp.pc == make_piece(~perspective, KING);
+          break;
+        case TriggerEvent::kAnyKingMoved:
+          reset[perspective] = dp.king_moved();
+          break;
+        case TriggerEvent::kAnyPieceMoved:
+          reset[perspective] = true;
+          break;
+        default:
+          ASSERT_LV5(false);
+          break;
+      }
+      if (reset[perspective]) {
+        Derived::CollectActiveIndices(
+            pos, trigger, perspective, &added[perspective]);
+      } else {
+        Derived::CollectChangedIndices(
+            pos, trigger, perspective,
+            &removed[perspective], &added[perspective], dp);
+      }
+    }
+  }
+};
+
+// Class template that represents the feature set
+// 特徴量セットを表すクラステンプレート
+// 実行時の計算量を線形にするために、内部の処理はテンプレート引数の逆順に行う
+template <typename FirstFeatureType, typename... RemainingFeatureTypes>
+class FeatureSet<FirstFeatureType, RemainingFeatureTypes...> :
+    public FeatureSetBase<
+        FeatureSet<FirstFeatureType, RemainingFeatureTypes...>> {
+ private:
+  using Head = FirstFeatureType;
+  using Tail = FeatureSet<RemainingFeatureTypes...>;
+
+ public:
+  // 評価関数ファイルに埋め込むハッシュ値
+  static constexpr u32 HashValue =
+      Head::HashValue ^ (Tail::HashValue << 1) ^ (Tail::HashValue >> 31);
+  // 特徴量の次元数
+  static constexpr IndexType Dimensions =
+      Head::Dimensions + Tail::Dimensions;
+  // 特徴量のうち、同時に値が1となるインデックスの数の最大値
+  static constexpr IndexType MaxActiveDimensions =
+      Head::MaxActiveDimensions + Tail::MaxActiveDimensions;
+  // 差分計算の代わりに全計算を行うタイミングのリスト
+  static constexpr auto kRefreshTriggers =
+      make_refresh_triggers<Head::kRefreshTrigger, RemainingFeatureTypes::kRefreshTrigger...>();
+
+  // 特徴量名を取得する
+  static std::string GetName() {
+    return std::string(Head::kName) + "+" + Tail::GetName();
+  }
+
+ private:
+  // 特徴量のうち、値が1であるインデックスのリストを取得する
+  template <typename IndexListType>
+  static void CollectActiveIndices(
+      const Position& pos, const TriggerEvent trigger, const Color perspective,
+      IndexListType* const active) {
+    Tail::CollectActiveIndices(pos, trigger, perspective, active);
+    if (Head::kRefreshTrigger == trigger) {
+      const auto start = active->size();
+      Head::append_active_indices(pos, perspective, active);
+      for (auto i = start; i < active->size(); ++i) {
+        (*active)[i] += Tail::Dimensions;
+      }
+    }
+  }
+
+  // 特徴量のうち、一手前から値が変化したインデックスのリストを取得する
+  template <typename IndexListType>
+  static void CollectChangedIndices(
+      const Position& pos, const TriggerEvent trigger, const Color perspective,
+      IndexListType* const removed, IndexListType* const added,
+      const Eval::DirtyPiece& dp) {
+    Tail::CollectChangedIndices(pos, trigger, perspective, removed, added, dp);
+    if (Head::kRefreshTrigger == trigger) {
+      const auto start_removed = removed->size();
+      const auto start_added = added->size();
+      Head::append_changed_indices(pos, perspective, removed, added, dp);
+      for (auto i = start_removed; i < removed->size(); ++i) {
+        (*removed)[i] += Tail::Dimensions;
+      }
+      for (auto i = start_added; i < added->size(); ++i) {
+        (*added)[i] += Tail::Dimensions;
+      }
+    }
+  }
+
+  // 基底クラスと、自身を再帰的に利用するクラステンプレートをfriendにする
+  friend class FeatureSetBase<FeatureSet>;
+  template <typename... FeatureTypes>
+  friend class FeatureSet;
+};
+
+// 特徴量セットを表すクラステンプレート
+// テンプレート引数が1つの場合の特殊化
+template <typename FeatureType>
+class FeatureSet<FeatureType> : public FeatureSetBase<FeatureSet<FeatureType>> {
+ public:
+  // Hash value embedded in the evaluation file
+  // 評価関数ファイルに埋め込むハッシュ値
+  static constexpr u32 HashValue = FeatureType::HashValue;
+  // Number of feature dimensions
+  // 特徴量の次元数
+  static constexpr IndexType Dimensions = FeatureType::Dimensions;
+
+  // Maximum number of simultaneously active features
+  // 特徴量のうち、同時に値が1となるインデックスの数の最大値
+  static constexpr IndexType MaxActiveDimensions =
+      FeatureType::MaxActiveDimensions;
+
+  // Trigger for full calculation instead of difference calculation
+  // 差分計算の代わりに全計算を行うタイミングのリスト
+  static constexpr std::array<TriggerEvent, 1> kRefreshTriggers{{FeatureType::kRefreshTrigger}};
+
+  // 特徴量名を取得する
+  static std::string GetName() {
+    return FeatureType::kName;
+  }
+
+ private:
+  // 特徴量のうち、値が1であるインデックスのリストを取得する
+  static void CollectActiveIndices(
+      const Position& pos, const TriggerEvent trigger, const Color perspective,
+      IndexList* const active) {
+    if (FeatureType::kRefreshTrigger == trigger) {
+      FeatureType::append_active_indices(pos, perspective, active);
+    }
+  }
+
+  // 特徴量のうち、一手前から値が変化したインデックスのリストを取得する
+  static void CollectChangedIndices(
+      const Position& pos, const TriggerEvent trigger, const Color perspective,
+      IndexList* const removed, IndexList* const added,
+      const Eval::DirtyPiece& dp) {
+    if (FeatureType::kRefreshTrigger == trigger) {
+      FeatureType::append_changed_indices(pos, perspective, removed, added, dp);
+    }
+  }
+
+  // 基底クラスと、自身を再帰的に利用するクラステンプレートをfriendにする
+  friend class FeatureSetBase<FeatureSet>;
+  template <typename... FeatureTypes>
+  friend class FeatureSet;
+};
+
+} // namespace YaneuraOu::Eval::NNUE::Features
+
+#endif // defined(EVAL_NNUE) || defined(EVAL_SFNN)
+
+#endif // #ifndef NNUE_FEATURE_SET_H_INCLUDED

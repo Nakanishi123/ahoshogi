@@ -1,0 +1,303 @@
+// Based on OpenShogiLib std/osl/checkmate/dfpn.cc, Dfpn::defense.
+// Copyright (C) 2003-2014 Team GPS. See OSL-LICENSE.txt in this directory.
+#ifndef GPS_DFPN_DEFENSE_NODE_H_INCLUDED
+#define GPS_DFPN_DEFENSE_NODE_H_INCLUDED
+
+#include <cassert>
+#include <cstddef>
+#include <limits>
+#include <optional>
+#include <vector>
+
+#include "defense_child.h"
+#include "history_defense_child.h"
+#include "history_node_stamp.h"
+#include "history_bounded_proof.h"
+#include "escape_moves.h"
+#include "node_result.h"
+#include "record_move_order.h"
+#include "terminal.h"
+
+namespace YaneuraOu::Mate::GpsDfpn {
+
+enum class DefenseNodeStatus { Ready, Final, Loop, NotInCheck, NeedsFullWidth, Unsupported };
+
+struct DefenseNode {
+    struct Child {
+        Move move;
+        DefenseChild state;
+        bool skipped = false;
+        bool history_blocked = false;
+    };
+    Record record;
+    std::vector<Child> children;
+    std::optional<RecordMoveOrder> move_order;
+    std::optional<RecordMoveSubset> move_subset;
+    std::optional<Record> canonical_record;
+    DefenseNodeStatus status = DefenseNodeStatus::Ready;
+    bool no_escapes = false; // 局面表からの確定結果ではなく、応手なしで確定した末端。
+    bool final_from_table = false; // 局面表の確定値を取得した。
+    HistoryNodeStamp history;
+#if defined(GPS_DFPN_TRACE_COMPARE)
+    // 比較時に先行する応手の検査を終えてから、不詰または循環を確定する。
+    // 循環より後の応手はまだ照会しておらず、本家の全ケースの順序再現ではない。
+    std::optional<std::size_t> deferred_refutation;
+    std::optional<std::size_t> deferred_loop;
+#endif
+
+    std::optional<Record> record_for_table() const {
+        if (move_subset)
+            return canonical_record ? move_subset->merge(*canonical_record, record) : std::nullopt;
+        Record result = record;
+        if (move_order && !move_order->to_canonical(result))
+            return std::nullopt;
+        return result;
+    }
+};
+
+// 受方の合法応手を展開する。partial時はordered_movesを全応手の部分集合とし、
+// 空または既に全幅移行済みならNeedsFullWidthを返す。表の保存と全幅への移行は呼び出し側が担う。
+// generated_escapesを指定する場合は同じ局面の未ソートの生成結果を渡す。
+// 固定深さ探索等はまだ未接続。生成手がMAX_MOVESを超える場合はUnsupportedを返す。
+// history指定時は履歴付き表だけを使い、循環は設定に従って扱う。容量不足はUnsupported。
+// 残り0手で逃げがある場合は、指定手数以内の不詰とする。
+// remainingは親局面の残り手数、incoming/capturedは親に至る直前の着手と捕獲駒。
+template<typename Records>
+inline DefenseNode prepare_defense_node(Position& pos, const Records& records,
+                                        const PathTable& paths, const PathEncoding& path, bool osl_order = false,
+                                        const std::vector<Move>* ordered_moves = nullptr, bool partial = false,
+                                        const EscapeMoves* generated_escapes = nullptr,
+                                        HistorySearchContext* history = nullptr, int remaining = 0,
+                                        Move incoming = Move::none(), Piece captured = PIECE_NB,
+                                        bool adjudicate_fourfold = false, bool defer_terminal = false,
+                                        std::vector<DefenseNode::Child>* reusable_children = nullptr) {
+#if !defined(GPS_DFPN_TRACE_COMPARE)
+    (void) defer_terminal;
+#endif
+    assert(path.turn() == pos.side_to_move());
+    DefenseNode node;
+    if (reusable_children)
+    {
+        node.children = std::move(*reusable_children);
+        node.children.clear();
+    }
+    if (history)
+    {
+        if (remaining < 0 || !history->matches_position(pos))
+        {
+            node.status = DefenseNodeStatus::Unsupported;
+            return node;
+        }
+        node.record = Record(pos.hand_of(BLACK), pos.hand_of(WHITE));
+        node.history = {history, history->path_token(), remaining, incoming, captured};
+        history->probe(pos, remaining, incoming, captured, node.record);
+        if (node.record.dag_moves.count() || node.record.false_branch)
+        {
+            node.status = DefenseNodeStatus::Unsupported;
+            return node;
+        }
+    }
+    else
+        node.record = records.probe(pos);
+    if (node.record.proof_disproof.is_final())
+    {
+        node.final_from_table = !history;
+        node.status = DefenseNodeStatus::Final;
+        return node;
+    }
+    std::optional<EscapeMoves> local_escapes;
+    const EscapeMoves* escapes = generated_escapes;
+    if (!escapes)
+    {
+        local_escapes = generate_escape_moves(pos, osl_order);
+        escapes = &*local_escapes;
+    }
+    else if (osl_order)
+    {
+        local_escapes = *escapes;
+        order_osl_segments(pos, local_escapes->moves);
+        escapes = &*local_escapes;
+    }
+    if (!escapes->in_check)
+    {
+        node.status = DefenseNodeStatus::NotInCheck;
+        return node;
+    }
+    if (partial)
+    {
+        if (!ordered_moves)
+        {
+            node.status = DefenseNodeStatus::Unsupported;
+            return node;
+        }
+        // 別ワーカーが既に全幅へ移行した場合も、呼び出し元は全応手で再準備する。
+        if (node.record.need_full_width != 0)
+        {
+            node.status = DefenseNodeStatus::NeedsFullWidth;
+            return node;
+        }
+        node.move_subset = RecordMoveSubset::make(escapes->moves, *ordered_moves);
+        node.canonical_record = node.record;
+        const auto selected = node.move_subset ? node.move_subset->select(node.record) : std::nullopt;
+        if (!selected)
+        {
+            node.status = DefenseNodeStatus::Unsupported;
+            return node;
+        }
+        node.record = *selected;
+    }
+    else if (ordered_moves)
+    {
+        node.move_order = RecordMoveOrder::make(escapes->moves, *ordered_moves);
+        if (!node.move_order || !node.move_order->to_ordered(node.record))
+        {
+            node.status = DefenseNodeStatus::Unsupported;
+            return node;
+        }
+    }
+    const auto& moves = ordered_moves ? *ordered_moves : escapes->moves;
+    if (!partial && node.record.need_full_width == 0)
+        node.record.need_full_width = 1;
+    if (moves.empty())
+    {
+        if (partial)
+        {
+            node.status = DefenseNodeStatus::NeedsFullWidth;
+            return node;
+        }
+        node.no_escapes = true;
+        node.status = set_defense_leaf(pos, *escapes, node.record) ? DefenseNodeStatus::Final
+                                                                  : DefenseNodeStatus::Unsupported;
+        return node;
+    }
+    if (history && remaining == 0)
+    {
+        node.status = set_history_refutation(node.record) ? DefenseNodeStatus::Final : DefenseNodeStatus::Unsupported;
+        return node;
+    }
+    if (moves.size() > MAX_MOVES)
+    {
+        node.status = DefenseNodeStatus::Unsupported;
+        return node;
+    }
+    node.children.reserve(moves.size());
+    for (std::size_t i = 0; i < moves.size(); ++i)
+    {
+        const Move move = moves[i];
+        if (node.record.solved.test(i))
+        {
+            node.children.push_back({move, {}, true});
+            continue;
+        }
+        DefenseChild child;
+        if (history)
+        {
+            const auto probed = probe_history_defense_child(pos, move, remaining - 1, *history);
+            if (probed.status == HistoryStatus::Fourfold)
+            {
+                if (adjudicate_fourfold && fourfold_definitely_not_mate(probed.fourfold, ~pos.side_to_move()))
+                {
+                    // 仮の反証駒は完全な履歴で照合する表の外に流用しない。
+                    Record refutation;
+                    if (!set_history_refutation(refutation))
+                        node.status = DefenseNodeStatus::Unsupported;
+                    else
+                    {
+                        set_no_checkmate_defense(node.record, ~pos.side_to_move(), refutation, move,
+                                                 pos.piece_on(move.to_sq()));
+                        node.status = DefenseNodeStatus::Final;
+                    }
+                    node.children.push_back({move, DefenseChild{refutation, nullptr}});
+                    return node;
+                }
+                node.children.push_back({move, DefenseChild{}, false, true});
+                continue;
+            }
+            if (probed.status != HistoryStatus::Ready || !probed.child)
+            {
+                node.status = DefenseNodeStatus::Unsupported;
+                return node;
+            }
+            child = *probed.child;
+        }
+        else
+            child = probe_defense_child(pos, move, records, paths);
+        if (child.record.proof_disproof.is_checkmate_fail())
+        {
+            if (child.record.proof_disproof.is_loop_detection()
+                || child.record.pieces_type != RecordBase::PiecesType::Disproof)
+                node.status = DefenseNodeStatus::Unsupported;
+#if defined(GPS_DFPN_TRACE_COMPARE)
+            else if (defer_terminal && !history)
+            {
+                node.children.push_back({move, child, false});
+                node.deferred_refutation = i;
+                return node;
+            }
+#endif
+            else
+            {
+                set_no_checkmate_defense(node.record, ~pos.side_to_move(), child.record, move,
+                                         pos.piece_on(move.to_sq()));
+                node.status = DefenseNodeStatus::Final;
+            }
+        }
+        else if (child.record.proof_disproof.is_checkmate_success())
+        {
+            if (!add_checkmate_child_in_defense(node.record, child.record, i))
+                node.status = DefenseNodeStatus::Unsupported;
+        }
+        else if (child.path)
+        {
+            PathEncoding child_path = path;
+            child_path.push(move);
+            if (child.path->is_loop(child_path, false))
+            {
+#if defined(GPS_DFPN_TRACE_COMPARE)
+                if (defer_terminal && !history)
+                {
+                    node.children.push_back({move, child, false});
+                    node.deferred_loop = i;
+                    return node;
+                }
+#endif
+                node.record.proof_disproof = ProofDisproof::unknown();
+                node.status = DefenseNodeStatus::Loop;
+            }
+        }
+        node.children.push_back({move, child, false});
+        if (node.status != DefenseNodeStatus::Ready)
+            return node;
+    }
+    return node;
+}
+
+#if defined(GPS_DFPN_TRACE_COMPARE)
+// 先行する応手の検査が終わった後、表で見つけた不詰を親に反映する。
+inline bool finalize_deferred_defense(Position& pos, DefenseNode& node) {
+    if (!node.deferred_refutation || *node.deferred_refutation >= node.children.size()) return false;
+    const auto& child = node.children[*node.deferred_refutation];
+    if (!child.state.record.proof_disproof.is_checkmate_fail()
+        || child.state.record.proof_disproof.is_loop_detection()
+        || child.state.record.pieces_type != RecordBase::PiecesType::Disproof)
+        return false;
+    set_no_checkmate_defense(node.record, ~pos.side_to_move(), child.state.record, child.move,
+                             pos.piece_on(child.move.to_sq()));
+    node.status = DefenseNodeStatus::Final;
+    node.deferred_refutation.reset();
+    return true;
+}
+#endif
+
+inline bool save_history_defense_node(const Position& pos, HistorySearchContext& history, const DefenseNode& node) {
+    if ((node.status != DefenseNodeStatus::Ready && node.status != DefenseNodeStatus::Final)
+        || !node.history.matches(pos, history) || node.record.dag_moves.count() || node.record.false_branch
+        // 省略した応手を調べる前に詰みを確定してはならない。
+        || (node.move_subset && node.record.proof_disproof.is_checkmate_success())) return false;
+    const auto record = node.record_for_table();
+    return record && history.store(pos, node.history.remaining, node.history.incoming, node.history.captured, *record);
+}
+
+} // namespace YaneuraOu::Mate::GpsDfpn
+
+#endif // GPS_DFPN_DEFENSE_NODE_H_INCLUDED

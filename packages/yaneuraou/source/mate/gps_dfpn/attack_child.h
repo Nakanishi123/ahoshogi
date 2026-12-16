@@ -1,0 +1,95 @@
+// Based on OpenShogiLib std/osl/checkmate/dfpn.cc, Dfpn::attack child probing.
+// Copyright (C) 2003-2014 Team GPS. See OSL-LICENSE.txt in this directory.
+#ifndef GPS_DFPN_ATTACK_CHILD_H_INCLUDED
+#define GPS_DFPN_ATTACK_CHILD_H_INCLUDED
+
+#include <cassert>
+#include <cstdint>
+#include <optional>
+#include <type_traits>
+
+#include "child_key_probe.h"
+#include "frontier_estimate.h"
+#include "king_liberty.h"
+#include "liberty_estimate.h"
+#include "node_result.h"
+#include "path_table.h"
+#include "proof_cost.h"
+#include "record_table.h"
+
+namespace YaneuraOu::Mate::GpsDfpn {
+
+struct AttackChild {
+    Record record;
+    // PathTableの回収・クリアにより参照は無効になり得る。
+    const PathRecord* path = nullptr;
+    std::uint32_t proof_cost = 0;
+    bool pawn_foul = false;
+    unsigned working = 0;
+    // 展開時に循環値へ置換する前の値。合流元の追跡は本家と同じくこちらで判定する。
+    std::optional<ProofDisproof> before_loop = std::nullopt;
+};
+
+// 親局面に戻ってから、GPSの子の初期値と打歩詰め変換を適用する。
+inline bool initialize_attack_child(Position& pos, Move move, AttackChild& child,
+                                    std::optional<std::uint8_t>* liberty_mask_cache = nullptr) {
+    if (child.record.proof_disproof == ProofDisproof::unknown())
+    {
+        if (liberty_mask_cache && !*liberty_mask_cache)
+            *liberty_mask_cache = king_liberty_mask(pos, pos.side_to_move(), true);
+        const auto mask = liberty_mask_cache ? **liberty_mask_cache : king_liberty_mask(pos, pos.side_to_move(), true);
+        const auto liberty = liberty_proof_estimate(pos, move, mask);
+        if (!liberty) return false;
+        child.record.proof_disproof = attack_frontier_estimate(pos, move, *liberty);
+    }
+    child.pawn_foul = child.record.proof_disproof.is_pawn_drop_foul(move);
+    child.record.proof_disproof = result_after_move(child.record.proof_disproof, move);
+    return true;
+}
+
+// 合法な王手を一時的に進め、子の局面・手順表を参照して元に戻す。
+// 両表の攻方は現在の手番に一致し、駒の総数は同じ探索であること。
+// 未探索の値(1,1)だけ自由度から初期化する。打歩詰めの変換は子の
+// ローカルな結果に適用し、局面表に保存されたNoEscapeを変更しない。
+// liberty_mask_cacheは同じ親局面の子に限って共有できる。
+template<typename Records>
+inline std::optional<AttackChild> probe_attack_child(Position& pos, Move move,
+                                                      const Records& records,
+                                                      const PathTable& paths,
+                                                      std::optional<std::uint8_t>* liberty_mask_cache = nullptr) {
+    assert(move.is_ok() && move.moved_after_piece() != NO_PIECE);
+    assert(pos.legal(move) && pos.gives_check(move));
+    const Color attack = pos.side_to_move();
+    if (pos.square<KING>(~attack) == SQ_NB)
+        return std::nullopt;
+    const auto cost = attack_proof_cost(pos, move);
+
+    if constexpr (std::is_same_v<Records, RecordTable>)
+        if (auto probed = probe_child_without_move(pos, move, records))
+        {
+            if (probed->record.best_move.is_ok())
+            {
+                ASSERT_LV5(pos.gives_check(move));
+                pos.do_move(move, true);
+                probed->record = records.validate_probe(pos, std::move(probed->record), probed->dominance_hit);
+                pos.undo_move(move);
+            }
+            AttackChild child{std::move(probed->record), paths.probe(probed->key.board, probed->key.stands[BLACK]),
+                              cost, false};
+            if (!initialize_attack_child(pos, move, child, liberty_mask_cache)) return std::nullopt;
+            return child;
+        }
+
+    ASSERT_LV5(pos.gives_check(move));
+    pos.do_move(move, true);
+    AttackChild child{records.probe(pos),
+                      paths.probe(pos.board_key(), pos.hand_of(BLACK)), cost, false};
+    pos.undo_move(move);
+
+    if (!initialize_attack_child(pos, move, child, liberty_mask_cache)) return std::nullopt;
+    return child;
+}
+
+} // namespace YaneuraOu::Mate::GpsDfpn
+
+#endif // GPS_DFPN_ATTACK_CHILD_H_INCLUDED

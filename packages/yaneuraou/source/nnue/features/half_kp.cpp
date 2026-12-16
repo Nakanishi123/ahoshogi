@@ -1,0 +1,59 @@
+﻿// NNUE評価関数の入力特徴量HalfKPの定義
+
+#include "../../config.h"
+
+#if defined(EVAL_NNUE) || defined(EVAL_SFNN)
+
+#include "half_kp.h"
+#include "../../position.h"
+#include "index_list.h"
+#include "king_piece_helpers.h"
+
+namespace YaneuraOu::Eval::NNUE::Features {
+
+
+// 玉の位置とBonaPieceから特徴量のインデックスを求める
+template <Side AssociatedKing>
+inline IndexType HalfKP<AssociatedKing>::make_index(Square sq_k, BonaPiece p) {
+  return static_cast<IndexType>(fe_end) * static_cast<IndexType>(sq_k) + p;
+}
+
+// 特徴量のうち、値が1であるインデックスのリストを取得する
+template <Side AssociatedKing>
+void HalfKP<AssociatedKing>::append_active_indices(
+    const Position& pos, Color perspective, IndexList* active) {
+  // 選択されていない特徴量もコンパイルされるため、格納容量が不足する構成では書き込まない。
+  if (RawFeatures::MaxActiveDimensions < MaxActiveDimensions) return;
+
+  BonaPiece pieces[PIECE_NUMBER_NB];
+  Square sq_target_k;
+  collect_pieces_with_king<AssociatedKing>(pos, perspective, pieces, &sq_target_k);
+  for (PieceNumber i = PIECE_NUMBER_ZERO; i < PIECE_NUMBER_KING; ++i) {
+    active->push_back(make_index(sq_target_k, pieces[i]));
+  }
+}
+
+// 特徴量のうち、一手前から値が変化したインデックスのリストを取得する
+template <Side AssociatedKing>
+void HalfKP<AssociatedKing>::append_changed_indices(
+    const Position& pos, Color perspective,
+    IndexList* removed, IndexList* added, const Eval::DirtyPiece& dp) {
+  const Square sq_target_k = oriented_king_square<AssociatedKing>(pos, perspective);
+  for (int i = 0; i < dp.count(); ++i) {
+    if (dp.is_king(i)) continue;
+    const auto old_p = static_cast<BonaPiece>(
+        dp.change(i).old_piece.from[perspective]);
+    removed->push_back(make_index(sq_target_k, old_p));
+    const auto new_p = static_cast<BonaPiece>(
+        dp.change(i).new_piece.from[perspective]);
+    added->push_back(make_index(sq_target_k, new_p));
+  }
+}
+
+template class HalfKP<Side::kFriend>;
+template class HalfKP<Side::kEnemy>;
+
+} // namespace YaneuraOu::Eval::NNUE::Features
+
+
+#endif // defined(EVAL_NNUE) || defined(EVAL_SFNN)

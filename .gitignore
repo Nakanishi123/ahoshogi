@@ -1,0 +1,6 @@
+node_modules/
+.work/
+dist/
+artifacts/
+*.tgz
+*.local.ka2

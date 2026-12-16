@@ -1,0 +1,41 @@
+つようら王11mini and つようら王11micro (nn.bin and progress.bin)
+https://yaneuraou.yaneu.com/2026/10/14/tsuyou-11-mini-micro-released-under-mit-license/
+https://yaneurao.fanbox.cc/posts/12761272
+
+e020.bin, e031.bin and e040.bin are modified model heads trained in this project using the above models
+and qleap's MPK1 dataset by NAGISA V4 (MIT). The original 11micro and 11mini
+parameters are unchanged in micro.ka2 and mini.ka2.
+https://huggingface.co/datasets/qleap/MPK1_dataset_by_NAGISA_V4/tree/51445445a664d14d98d062e995c0105f8ffa9530
+
+E079 (engine/e079-mixed.bin) and E085 (e085.bin) are modified 11micro heads using 11mini, the above
+NAGISA V4 data and the following tanuki data with quiescence search by Suisho5 (MIT).
+https://huggingface.co/datasets/SH11235/tanuki-2024-07-30-1-qsearch-suisho5-dedup/tree/536db962927dbbeccdb8b2e1d2d0eec1097de7c3
+
+E089 (e089.bin) adapts E085 using the same teachers and nodchip's Suisho5
+depth 9 data (MIT). The underlying feature transform is shared with 11micro.
+https://huggingface.co/datasets/nodchip/shogi_suisho5_depth9/tree/a399f456222756baa2c742a8f90ab7b9edcd6faf
+
+E090 (e090.bin) combines E020 with late-game heads trained from E085
+using the same data sources as E089.
+
+MIT License
+
+Copyright (c) 2026 やねうら王プロジェクト
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

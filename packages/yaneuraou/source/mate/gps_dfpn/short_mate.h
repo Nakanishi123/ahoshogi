@@ -1,0 +1,587 @@
+// Fixed-depth proof search for the experimental GPS df-pn port.
+// Based on OpenShogiLib's fixed-depth checkmate search and df-pn proof pieces.
+// Copyright (C) 2003-2014 Team GPS. See OSL-LICENSE.txt in this directory.
+#ifndef GPS_DFPN_SHORT_MATE_H_INCLUDED
+#define GPS_DFPN_SHORT_MATE_H_INCLUDED
+
+#include <atomic>
+#include <cstdint>
+#include <utility>
+
+#include "node_result.h"
+#include "osl_check_raw_order.h"
+#include "path_table.h"
+#include "terminal.h"
+#if defined(USE_MATE_1PLY)
+#include "../mate.h"
+#endif // defined(USE_MATE_1PLY)
+
+namespace YaneuraOu::Mate::GpsDfpn {
+
+// 探索を実行するスレッドだけが書き込み、他のスレッドは値だけを読む。
+struct NodeProgress {
+    std::atomic<std::uint64_t>* value = nullptr;
+    std::uint64_t base = 0;
+    void publish(std::uint64_t nodes) const {
+        if (value)
+            value->store(base + nodes, std::memory_order_relaxed);
+    }
+};
+
+enum class ShortMateStatus { Found, NotFound, NodeLimit, PlyLimit, Stopped, Unsupported };
+struct ShortMateResult {
+    ShortMateStatus status = ShortMateStatus::NotFound;
+    Record record;
+    std::uint64_t nodes = 0;
+    int proof_plies = 0; // Found時の証明手数の上限。その他は0。
+    std::vector<Move> line; // 証明した応手のうち一つの合法な詰み手順。
+};
+
+// 高速な近接王手の検出だけを試す。見つからなくても1手詰めの不在を意味しない。
+// 検出器の呼び出しを1ノードとして数え、見つかった手は全合法応手で検証する。
+inline ShortMateResult find_one_ply_mate_quick(Position& pos, std::uint64_t node_limit,
+                                               const std::atomic<bool>* stop = nullptr, NodeProgress progress = {}) {
+    ShortMateResult result;
+    const Color attack = pos.side_to_move();
+    result.record = Record(pos.hand_of(BLACK), pos.hand_of(WHITE));
+    if (stop && stop->load(std::memory_order_relaxed))
+    {
+        result.status = ShortMateStatus::Stopped;
+        return result;
+    }
+    if (pos.square<KING>(~attack) == SQ_NB)
+    {
+        result.status = ShortMateStatus::Unsupported;
+        return result;
+    }
+#if defined(USE_MATE_1PLY)
+    if (pos.checkers() || pos.square<KING>(attack) == SQ_NB)
+        return result;
+#if defined(YANEURAOU_MATE_ENGINE) || defined(TANUKI_MATE_ENGINE)
+    if (pos.remaining_state_capacity() == 0)
+    {
+        result.status = ShortMateStatus::PlyLimit;
+        return result;
+    }
+#endif // defined(YANEURAOU_MATE_ENGINE) || defined(TANUKI_MATE_ENGINE)
+    if (!node_limit)
+    {
+        result.status = ShortMateStatus::NodeLimit;
+        return result;
+    }
+    ++result.nodes;
+    progress.publish(result.nodes);
+    const Move move = Mate::mate_1ply(pos);
+    if (stop && stop->load(std::memory_order_relaxed))
+    {
+        result.status = ShortMateStatus::Stopped;
+        return result;
+    }
+    if (!move.is_ok() || !pos.pseudo_legal(move, true) || !pos.legal(move) || !pos.gives_check(move))
+        return result;
+    const Piece captured = pos.piece_on(move.to_sq());
+    pos.do_move(move, true); // 直前に王手であることを確認済み。
+    Record child(pos.hand_of(BLACK), pos.hand_of(WHITE));
+    const bool mate = set_defense_leaf(pos, generate_escape_moves(pos), child);
+    pos.undo_move(move);
+    if (stop && stop->load(std::memory_order_relaxed))
+    {
+        result.status = ShortMateStatus::Stopped;
+        return result;
+    }
+    if (mate && result_after_move(child.proof_disproof, move).is_checkmate_success())
+    {
+        set_checkmate_attack(result.record, attack, child, move, captured);
+        result.status = ShortMateStatus::Found;
+        result.proof_plies = 1;
+    }
+#else
+    (void) node_limit;
+    (void) progress;
+#endif // defined(USE_MATE_1PLY)
+    return result;
+}
+
+// 全合法王手を調べ、1手詰めがあれば局面表に使える証明駒を生成する。
+// NotFoundは1手詰めがなかったことだけを表し、一般の不詰ではない。
+// ノード数は調べた王手の数。呼び出し前後で局面は同じ状態になる。
+// generated_checksとgenerated_escapesを指定した場合は、生成した王手とその応手を返す。
+// 応手は王手と同じ順序。途中で停止した場合や循環を避けた王手には未生成の要素が残る。
+// OSLのImmediateCheckmateは、着手前に王手駒だけが利かせていた玉の隣接升を、
+// 着手後の王手駒も利かせない場合、背後の駒の新しい利きを考慮せず候補を除外する。
+// 着手で既存の遠方利きを遮る場合は、その利きを除外する。
+// 着手で新たに開く利きによって逃げ道が塞がる場合も、移動前の利きで除外する。
+// これは本家に合わせる試験用の必要条件の一つであり、OSLの全条件ではない。
+inline bool osl_immediate_matches_static_effects(const Position& pos, Move move) {
+    const Color attack = pos.side_to_move();
+    const Square king = pos.square<KING>(~attack);
+    assert(king != SQ_NB);
+    // OSLは移動した駒自身による隣接王手と桂の王手のみを候補にする。
+    // 着手先が隣接升でも、開いた遠方駒だけによる王手は候補にしない。
+    if (!Attacks::attacks_bb(move.moved_after_piece(), move.to_sq()).test(king)
+        || (!Attacks::kingEffect(king).test(move.to_sq())
+            && type_of(move.moved_after_piece()) != KNIGHT))
+        return false;
+    // OSLの桂による即詰み検査は、打つ場合も動かす場合も、着地点に
+    // 受方の有効な利きがあれば候補から外す。
+    if (type_of(move.moved_after_piece()) == KNIGHT)
+    {
+        Bitboard defenders = pos.attackers_to(~attack, move.to_sq()) & pos.pieces(~attack);
+        const Bitboard pinned = defenders & pos.blockers_for_king(~attack);
+        if (defenders & ~pinned)
+            return false;
+    }
+    if (move.is_drop())
+        return true;
+    // 本家は敵の遠方駒が移動元を利かせ、移動によって移動先へ
+    // 利きが伸びる候補を見送る。敵駒が玉に釘付けでも例外にしない。
+    Bitboard opposing_effects = pos.attackers_to(~attack, move.from_sq()) & pos.pieces(~attack);
+    while (opposing_effects)
+    {
+        const Square from = opposing_effects.pop_lsb();
+        if (Attacks::between_exclusive_bb(from, move.to_sq()).test(move.from_sq())
+            && Attacks::attacks_bb(pos.piece_on(from), from, pos.pieces() & ~square_bb(move.from_sq()))
+                 .test(move.to_sq()))
+            return false;
+    }
+    // OSLの候補判定は、玉に隣接する着手先に玉以外の受方の駒が利くと、
+    // 着手先が空き升や、着手で開き王手が生じる場合でも見送る。
+    // 桂の着地点の利きは上で検査済み。
+    const Piece captured = pos.piece_on(move.to_sq());
+    if (Attacks::kingEffect(king).test(move.to_sq())
+        || (captured != NO_PIECE && color_of(captured) != attack
+            && type_of(move.moved_after_piece()) != KNIGHT))
+    {
+        Bitboard defenders = pos.attackers_to(~attack, move.to_sq()) & pos.pieces(~attack);
+        defenders &= ~square_bb(king);
+        const Bitboard pinned = defenders & pos.blockers_for_king(~attack);
+        if (defenders & ~pinned)
+            return false;
+        // 玉に釘付けでも、玉から着手先と同じ方向にいる駒の利きは使う。
+        Bitboard candidates = pinned;
+        while (candidates)
+        {
+            const Square from = candidates.pop_lsb();
+            if (!Attacks::line_bb(king, move.to_sq()).test(from))
+                continue;
+            const int df1 = int(file_of(from)) - int(file_of(king));
+            const int dr1 = int(rank_of(from)) - int(rank_of(king));
+            const int df2 = int(file_of(move.to_sq())) - int(file_of(king));
+            const int dr2 = int(rank_of(move.to_sq())) - int(rank_of(king));
+            if (df1 * df2 + dr1 * dr2 > 0)
+                return false;
+        }
+    }
+    // OSLの龍による斜め王手は、玉を挟んだ横または縦から移る場合、
+    // 王手先に利く隣接駒があると高速検査の候補から除外する。
+    if (type_of(move.moved_after_piece()) == DRAGON)
+    {
+        const Square to = move.to_sq(), from = move.from_sq();
+        const int df = int(file_of(king)) - int(file_of(to));
+        const int dr = int(rank_of(king)) - int(rank_of(to));
+        if (std::abs(df) == 1 && std::abs(dr) == 1)
+        {
+            const Square horizontal = file_of(king) | rank_of(to);
+            const Square vertical = file_of(to) | rank_of(king);
+            const Piece h = pos.piece_on(horizontal), v = pos.piece_on(vertical);
+            // 本家は隣接升を挟んだ反対側の升も着手前の利きで調べる。
+            // 龍の移動後の利きや、龍の移動で開く利きはここでは数えない。
+            const auto uncovered_opposite = [&](Square between, int file, int rank) {
+                if (pos.piece_on(between) == NO_PIECE || file < 0 || file >= 9 || rank < 0 || rank >= 9)
+                    return false;
+                const Square opposite = File(file) | Rank(rank);
+                const Piece occupant = pos.piece_on(opposite);
+                if (occupant != NO_PIECE && color_of(occupant) != attack)
+                    return false;
+                Bitboard attackers = pos.attackers_to(attack, opposite);
+                attackers &= ~square_bb(from);
+                return !attackers;
+            };
+            if (uncovered_opposite(horizontal, int(file_of(to)) + 2 * df, int(rank_of(to)))
+                || uncovered_opposite(vertical, int(file_of(to)), int(rank_of(to)) + 2 * dr))
+                return false;
+            if ((int(file_of(from)) == int(file_of(king))
+                 && int(rank_of(from)) == int(rank_of(king)) - 2 * dr
+                 && h != NO_PIECE && Attacks::attacks_bb(h, horizontal, pos.pieces()).test(to))
+                || (int(rank_of(from)) == int(rank_of(king))
+                    && int(file_of(from)) == int(file_of(king)) - 2 * df
+                    && v != NO_PIECE && Attacks::attacks_bb(v, vertical, pos.pieces()).test(to)))
+                return false;
+        }
+    }
+    const Bitboard moved_effect = Attacks::attacks_bb(move.moved_after_piece(), move.to_sq());
+    Bitboard occupied_after = pos.pieces();
+    occupied_after ^= move.from_sq();
+    occupied_after |= move.to_sq();
+    // 逃げた玉の元の升も空く。そこを越えて新たに伸びる利きは、
+    // OSLの着手前の逃げ道判定には含まれない。
+    occupied_after &= ~square_bb(king);
+    Bitboard neighbours = Attacks::kingEffect(king);
+    while (neighbours)
+    {
+        const Square sq = neighbours.pop_lsb();
+        const Piece occupant = pos.piece_on(sq);
+        if (occupant != NO_PIECE && color_of(occupant) != attack)
+            continue;
+        if (sq == move.to_sq() || (moved_effect & sq))
+            continue;
+        const Bitboard attackers = pos.attackers_to(attack, sq);
+        if (!attackers && (pos.attackers_to(attack, sq, occupied_after) & occupied_after))
+            return false;
+        Bitboard remaining = attackers;
+        remaining &= ~square_bb(move.from_sq());
+        // 移動先が既存の遠方利きを遮る場合も、本家はその利きを失うと数える。
+        // 移動元から新たに開く他の利きはここでは加算しない。
+        Bitboard blocked = remaining & pos.attackers_to(attack, move.to_sq());
+        while (blocked)
+        {
+            const Square slider = blocked.pop_lsb();
+            if (Attacks::between_exclusive_bb(slider, sq).test(move.to_sq()))
+                remaining &= ~square_bb(slider);
+        }
+        if (attackers && !remaining)
+            return false;
+    }
+    return true;
+}
+
+inline ShortMateResult find_one_ply_mate(Position& pos, std::uint64_t node_limit,
+                                         const std::atomic<bool>* stop = nullptr, NodeProgress progress = {},
+                                         const PathTable* ancestor_paths = nullptr,
+                                         CheckMoves* generated_checks = nullptr,
+                                         std::vector<EscapeMoves>* generated_escapes = nullptr,
+                                         const OslPieceNumbers* osl_numbers = nullptr,
+                                         bool osl_immediate_filter = false,
+                                         const PathTable* local_paths = nullptr,
+                                         bool osl_immediate_order = false,
+                                         bool preserve_generated_order = false) {
+    ShortMateResult result;
+    if (generated_checks)
+        *generated_checks = {};
+    if (generated_escapes)
+        generated_escapes->clear();
+    const Color attack = pos.side_to_move();
+    assert(!ancestor_paths || ancestor_paths->attack() == attack);
+    assert(!local_paths || local_paths->attack() == attack);
+    result.record = Record(pos.hand_of(BLACK), pos.hand_of(WHITE));
+    if (stop && stop->load(std::memory_order_relaxed))
+    {
+        result.status = ShortMateStatus::Stopped;
+        return result;
+    }
+    if (pos.square<KING>(~attack) == SQ_NB)
+    {
+        result.status = ShortMateStatus::Unsupported;
+        return result;
+    }
+#if defined(YANEURAOU_MATE_ENGINE) || defined(TANUKI_MATE_ENGINE)
+    if (pos.remaining_state_capacity() == 0)
+    {
+        result.status = ShortMateStatus::PlyLimit;
+        return result;
+    }
+#endif // defined(YANEURAOU_MATE_ENGINE) || defined(TANUKI_MATE_ENGINE)
+    auto checks = generate_check_moves(pos);
+    if (osl_numbers) {
+        auto ordered = checks.moves;
+        if (order_osl_generated_checks(pos, *osl_numbers, ordered))
+            checks.moves = std::move(ordered);
+    }
+    std::vector<std::size_t> immediate_indices;
+    if (osl_immediate_order)
+    {
+        // OSLのImmediateCheckmateは盤上の近接王手、桂馬、その他の打ち駒の順。
+        // 打ち駒はOSLの駒種順（金・歩・香・銀・角・飛）に揃える。
+        // 同一駒種内の方向や盤上駒の順はここでは変更しない。
+        const auto priority = [](Move move) {
+            if (!move.is_drop())
+                return type_of(move.moved_after_piece()) == KNIGHT ? 1 : 0;
+            switch (move.move_dropped_piece())
+            {
+            case KNIGHT: return 1;
+            case GOLD: return 2;
+            case PAWN: return 3;
+            case LANCE: return 4;
+            case SILVER: return 5;
+            case BISHOP: return 6;
+            case ROOK: return 7;
+            default: return 8;
+            }
+        };
+        if (preserve_generated_order)
+        {
+            // 先に調べる即詰みの順だけを変え、3手探索で再利用する
+            // 王手と応手の配列はOSLの通常の王手生成順に保つ。
+            immediate_indices.resize(checks.moves.size());
+            for (std::size_t i = 0; i < immediate_indices.size(); ++i)
+                immediate_indices[i] = i;
+            std::stable_sort(immediate_indices.begin(), immediate_indices.end(), [&](std::size_t a, std::size_t b) {
+                return priority(checks.moves[a]) < priority(checks.moves[b]);
+            });
+        }
+        else
+            std::stable_sort(checks.moves.begin(), checks.moves.end(), [&](Move a, Move b) {
+                return priority(a) < priority(b);
+            });
+    }
+    if (generated_checks)
+        *generated_checks = std::move(checks);
+    const auto& moves = generated_checks ? generated_checks->moves : checks.moves;
+    if (generated_escapes)
+        generated_escapes->resize(moves.size());
+    if (stop && stop->load(std::memory_order_relaxed))
+    {
+        result.status = ShortMateStatus::Stopped;
+        return result;
+    }
+    for (std::size_t ordinal = 0; ordinal < moves.size(); ++ordinal)
+    {
+        const std::size_t index = immediate_indices.empty() ? ordinal : immediate_indices[ordinal];
+        const Move move = moves[index];
+        if (stop && stop->load(std::memory_order_relaxed))
+        {
+            result.status = ShortMateStatus::Stopped;
+            return result;
+        }
+        if (result.nodes >= node_limit)
+        {
+            result.status = ShortMateStatus::NodeLimit;
+            return result;
+        }
+        ++result.nodes;
+        progress.publish(result.nodes);
+        const bool immediate_candidate = !osl_immediate_filter || osl_immediate_matches_static_effects(pos, move);
+        // 3手探索に応手を渡すときは、高速1手検査で見送った王手も全幅で調べる。
+        if (!immediate_candidate && !generated_escapes)
+            continue;
+        const Piece captured = pos.piece_on(move.to_sq());
+        ASSERT_LV5(pos.gives_check(move)); // 王手生成器の出力。
+        pos.do_move(move, true);
+        if ((ancestor_paths && ancestor_paths->may_repeat(pos.board_key(), pos.hand_of(BLACK)))
+            || (local_paths && local_paths->may_repeat(pos.board_key(), pos.hand_of(BLACK))))
+        {
+            pos.undo_move(move);
+            continue;
+        }
+        Record child(pos.hand_of(BLACK), pos.hand_of(WHITE));
+        bool mate;
+        if (generated_escapes) {
+            auto escapes = generate_escape_moves(pos);
+            mate = set_defense_leaf(pos, escapes, child);
+            (*generated_escapes)[index] = std::move(escapes);
+        } else {
+            // 応手を後で使わない場合は、合法手の有無だけを調べる。
+            // is_mated()は不成を省くが、合法手の存在判定はLEGAL_ALLと同じ。
+            mate = pos.is_mated() && set_defense_leaf(pos, EscapeMoves{bool(pos.checkers()), {}}, child);
+        }
+        pos.undo_move(move);
+        if (stop && stop->load(std::memory_order_relaxed))
+        {
+            result.status = ShortMateStatus::Stopped;
+            return result;
+        }
+        if (immediate_candidate && mate && result_after_move(child.proof_disproof, move).is_checkmate_success())
+        {
+            set_checkmate_attack(result.record, attack, child, move, captured);
+            result.status = ShortMateStatus::Found;
+            result.proof_plies = 1;
+            result.line = {move};
+            return result;
+        }
+    }
+    if (stop && stop->load(std::memory_order_relaxed))
+        result.status = ShortMateStatus::Stopped;
+    return result;
+}
+
+// 1手詰めを優先し、見つからなければ3手以内の詰みを全合法応手で確認する。
+// 王手・応手と、最後の王手をそれぞれ1ノードとして数える。
+// NotFoundは3手以内に見つからなかったことだけを表す。
+// ancestor_pathsを指定した場合、探索中の祖先または保存された循環と
+// 優越関係がある局面を含む候補は保守的に除外する。
+inline ShortMateResult find_three_ply_mate(Position& pos, std::uint64_t node_limit,
+                                           const std::atomic<bool>* stop = nullptr, NodeProgress progress = {},
+                                           const PathTable* ancestor_paths = nullptr,
+                                           const OslPieceNumbers* osl_numbers = nullptr,
+                                           const PathTable* local_paths = nullptr,
+                                           bool osl_immediate_order = false,
+                                           bool osl_immediate_filter = false) {
+    CheckMoves checks;
+    std::vector<EscapeMoves> escapes_by_check;
+    ShortMateResult result = find_one_ply_mate(pos, node_limit, stop, progress, ancestor_paths, &checks,
+                                               &escapes_by_check, osl_numbers, osl_immediate_filter, local_paths,
+                                               osl_immediate_order, true);
+    if (result.status != ShortMateStatus::NotFound)
+        return result;
+#if defined(YANEURAOU_MATE_ENGINE) || defined(TANUKI_MATE_ENGINE)
+    if (pos.remaining_state_capacity() < 3)
+    {
+        result.status = ShortMateStatus::PlyLimit;
+        return result;
+    }
+#endif // defined(YANEURAOU_MATE_ENGINE) || defined(TANUKI_MATE_ENGINE)
+    const Color attack = pos.side_to_move();
+    assert(!ancestor_paths || ancestor_paths->attack() == attack);
+    assert(!local_paths || local_paths->attack() == attack);
+    const auto root_board = pos.board_key();
+    const Hand root_black = pos.hand_of(BLACK);
+    for (std::size_t check_index = 0; check_index < checks.moves.size(); ++check_index)
+    {
+        const Move check = checks.moves[check_index];
+        if (stop && stop->load(std::memory_order_relaxed))
+        {
+            result.status = ShortMateStatus::Stopped;
+            return result;
+        }
+        if (result.nodes >= node_limit)
+        {
+            result.status = ShortMateStatus::NodeLimit;
+            return result;
+        }
+        ++result.nodes;
+        progress.publish(result.nodes);
+        const Piece captured = pos.piece_on(check.to_sq());
+        ASSERT_LV5(pos.gives_check(check)); // 上記の1手探索で生成した王手。
+        pos.do_move(check, true);
+        if ((ancestor_paths && ancestor_paths->may_repeat(pos.board_key(), pos.hand_of(BLACK)))
+            || (local_paths && local_paths->may_repeat(pos.board_key(), pos.hand_of(BLACK))))
+        {
+            pos.undo_move(check);
+            continue;
+        }
+        const auto& escapes = escapes_by_check[check_index];
+        Record defense(pos.hand_of(BLACK), pos.hand_of(WHITE));
+        if (escapes.moves.size() > MAX_MOVES)
+        {
+            pos.undo_move(check);
+            result.status = ShortMateStatus::Unsupported;
+            return result;
+        }
+        // 高速１手検査の候補から外れた王手でも、固定深さ探索の受方局面で
+        // 応手がなければ詰みになる。打歩詰めは親へ返す際に除外する。
+        if (escapes.moves.empty() && set_defense_leaf(pos, escapes, defense))
+        {
+            pos.undo_move(check);
+            if (result_after_move(defense.proof_disproof, check).is_checkmate_success())
+            {
+                set_checkmate_attack(result.record, attack, defense, check, captured);
+                result.status = ShortMateStatus::Found;
+                result.proof_plies = 1;
+                result.line = {check};
+                return result;
+            }
+            continue;
+        }
+        if (osl_immediate_filter && pos.checkers() && !pos.checkers().more_than_one())
+        {
+            // OSLの固定深さ探索は、王手駒を取る応手があり、
+            // 取りと玉移動の合計が４手以上なら未確定で打ち切る。
+            // ここでは生成済みの合法応手を数えるため、本家との完全一致は保証しない。
+            const Square checker = pos.checkers().lsb();
+            int nonblock = 0, captures = 0;
+            for (Move escape : escapes.moves)
+                if (!escape.is_drop())
+                {
+                    // OSLは取りと玉移動の数を判定した後に、生成時に省いた
+                    // 不成手を追加する。成・不成を２手として早期打切りしない。
+                    if (osl_ignored_unpromotion(escape, pos.side_to_move()))
+                        continue;
+                    const bool king = type_of(pos.piece_on(escape.from_sq())) == KING;
+                    const bool capture = escape.to_sq() == checker;
+                    nonblock += king || capture;
+                    captures += capture && !king;
+                }
+            if (captures && nonblock > 3)
+            {
+                pos.undo_move(check);
+                continue;
+            }
+        }
+        bool all_mated = !escapes.moves.empty();
+        std::vector<Move> proof_line;
+        for (std::size_t i = 0; i < escapes.moves.size(); ++i)
+        {
+            if (stop && stop->load(std::memory_order_relaxed))
+            {
+                pos.undo_move(check);
+                result.status = ShortMateStatus::Stopped;
+                return result;
+            }
+            if (result.nodes >= node_limit)
+            {
+                pos.undo_move(check);
+                result.status = ShortMateStatus::NodeLimit;
+                return result;
+            }
+            ++result.nodes;
+            progress.publish(result.nodes);
+            const Move escape = escapes.moves[i];
+            pos.do_move(escape);
+            const Hand black = pos.hand_of(BLACK);
+            const bool root_dominates = pos.board_key() == root_board
+                                     && (attack == BLACK ? hand_is_equal_or_superior(root_black, black)
+                                                         : hand_is_equal_or_superior(black, root_black));
+            const bool repeats = root_dominates
+                              || (ancestor_paths && ancestor_paths->may_repeat(pos.board_key(), black))
+                              || (local_paths && local_paths->may_repeat(pos.board_key(), black));
+            if (repeats)
+            {
+                pos.undo_move(escape);
+                all_mated = false;
+                break;
+            }
+            const auto child = find_one_ply_mate(pos, node_limit - result.nodes, stop,
+                                                 {progress.value, progress.base + result.nodes}, ancestor_paths,
+                                                 nullptr, nullptr, nullptr, osl_immediate_filter, local_paths,
+                                                 osl_immediate_order);
+            result.nodes += child.nodes;
+            progress.publish(result.nodes);
+            pos.undo_move(escape);
+            if (child.status == ShortMateStatus::NotFound)
+            {
+                all_mated = false;
+                break;
+            }
+            if (child.status != ShortMateStatus::Found)
+            {
+                pos.undo_move(check);
+                result.status = child.status;
+                return result;
+            }
+            if (!add_checkmate_child_in_defense(defense, child.record, i))
+            {
+                pos.undo_move(check);
+                result.status = ShortMateStatus::Unsupported;
+                return result;
+            }
+            if (proof_line.empty())
+                proof_line = {check, escape, child.record.best_move};
+        }
+        if (all_mated)
+        {
+            defense.proof_disproof = ProofDisproof::checkmate();
+            set_checkmate_defense(defense, attack, unblockable_check(pos));
+        }
+        pos.undo_move(check);
+        if (stop && stop->load(std::memory_order_relaxed))
+        {
+            result.status = ShortMateStatus::Stopped;
+            return result;
+        }
+        if (all_mated)
+        {
+            set_checkmate_attack(result.record, attack, defense, check, captured);
+            result.status = ShortMateStatus::Found;
+            result.proof_plies = 3;
+            result.line = std::move(proof_line);
+            return result;
+        }
+    }
+    if (stop && stop->load(std::memory_order_relaxed))
+        result.status = ShortMateStatus::Stopped;
+    return result;
+}
+
+} // namespace YaneuraOu::Mate::GpsDfpn
+
+#endif // GPS_DFPN_SHORT_MATE_H_INCLUDED
