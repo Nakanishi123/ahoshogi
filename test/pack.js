@@ -1,11 +1,9 @@
 import { execFileSync } from "node:child_process";
-import { readdirSync, copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { rmSync, readdirSync, copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
 
-const work = resolve(".work");
-mkdirSync(work, { recursive: true });
-const target = mkdtempSync(work + "/consumer-");
 const artifacts = resolve("artifacts");
 mkdirSync(artifacts, { recursive: true });
 
@@ -50,29 +48,38 @@ function pack(cwd, name) {
   return resolve(artifacts, pkg.filename);
 }
 const packages = [pack(".", "ahoshogi"), pack("packages/yaneuraou", "ahoshogi-yaneuraou")];
-writeFileSync(
-  target + "/package.json",
-  JSON.stringify({ name: "test-consumer", private: true, type: "module" }),
-);
-execFileSync("npm", ["install", "--no-audit", "--no-fund", "--prefer-offline", ...packages], {
-  cwd: target,
-  stdio: "inherit",
-});
-copyFileSync("test/consumer.ts", target + "/consumer.ts");
-execFileSync(
-  resolve("node_modules/.bin/tsc"),
-  [
-    "--ignoreConfig",
-    "--strict",
-    "--module",
-    "NodeNext",
-    "--target",
-    "ES2022",
-    "--outDir",
-    "app",
-    "consumer.ts",
-  ],
-  { cwd: target, stdio: "inherit" },
-);
-execFileSync(process.execPath, ["app/consumer.js"], { cwd: target, stdio: "inherit" });
-writeFileSync(work + "/consumer-path", target);
+// Test outside the checkout so undeclared dependencies cannot resolve from the repo.
+const target = mkdtempSync(resolve(tmpdir(), "ahoshogi-test-"));
+try {
+  writeFileSync(
+    target + "/package.json",
+    JSON.stringify({ name: "test-consumer", private: true, type: "module" }),
+  );
+  execFileSync("npm", ["install", "--no-audit", "--no-fund", "--prefer-offline", ...packages], {
+    cwd: target,
+    stdio: "inherit",
+  });
+  copyFileSync("test/consumer.ts", target + "/consumer.ts");
+  execFileSync(
+    resolve("node_modules/.bin/tsc"),
+    [
+      "--ignoreConfig",
+      "--strict",
+      "--module",
+      "NodeNext",
+      "--target",
+      "ES2022",
+      "--outDir",
+      "app",
+      "consumer.ts",
+    ],
+    { cwd: target, stdio: "inherit" },
+  );
+  execFileSync(process.execPath, ["app/consumer.js"], { cwd: target, stdio: "inherit" });
+  if (process.argv.includes("--browser")) {
+    const { testBrowser } = await import("./browser.js");
+    await testBrowser(target);
+  }
+} finally {
+  rmSync(target, { recursive: true, force: true });
+}

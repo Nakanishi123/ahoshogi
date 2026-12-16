@@ -1,16 +1,16 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { chromium, webkit } from "playwright";
 import { build, preview, createServer } from "vite";
 import assert from "node:assert/strict";
 
-const root = readFileSync(".work/consumer-path", "utf8");
-writeFileSync(
-  root + "/index.html",
-  '<meta charset="utf-8"><title>ahoshogi</title><script type="module" src="./client.js"></script>',
-);
-writeFileSync(
-  root + "/client.js",
-  `
+export async function testBrowser(root) {
+  writeFileSync(
+    root + "/index.html",
+    '<meta charset="utf-8"><title>ahoshogi</title><script type="module" src="./client.js"></script>',
+  );
+  writeFileSync(
+    root + "/client.js",
+    `
 import {createEngine} from 'ahoshogi'
 window.search = async (name,plugin) => {
  const backend = plugin ? (await import('ahoshogi-yaneuraou')).yaneuraou : undefined
@@ -22,74 +22,75 @@ window.search = async (name,plugin) => {
  } finally {engine.dispose()}
 }
 `,
-);
+  );
 
-const headers = {
-  "Cross-Origin-Opener-Policy": "same-origin",
-  "Cross-Origin-Embedder-Policy": "require-corp",
-};
-const config = { root, base: "/games/shogi/", logLevel: "error", configFile: false };
-const options = { host: "127.0.0.1", port: 0 };
-async function inspect(server, browsers, isolated) {
-  try {
-    const url = server.resolvedUrls.local[0];
-    for (const type of browsers) {
-      const browser = await type.launch(
-        type === webkit && process.env.WEBKIT_EXECUTABLE
-          ? { executablePath: process.env.WEBKIT_EXECUTABLE }
-          : {},
-      );
-      try {
-        const page = await browser.newPage({
-          viewport: { width: 390, height: 844 },
-          isMobile: true,
-          hasTouch: true,
-        });
-        const errors = [];
-        page.on("pageerror", (error) => errors.push(error.message));
-        page.on("console", (msg) => {
-          if (msg.type() === "error") console.error(msg.text().slice(0, 400));
-        });
-        await page.goto(url);
-        await page.waitForFunction(() => typeof window.search === "function");
-        assert.equal(await page.evaluate(() => crossOriginIsolated), isolated);
-        const trials = isolated
-          ? [
-              ["chinpansy3", false],
-              ["11mini", false],
-              ["11micro", true],
-              ["11mini", true],
-            ]
-          : [["chinpansy1.3", false]];
-        for (const [model, plugin] of trials) {
-          const result = await page.evaluate(
-            ([model, plugin]) => window.search(model, plugin),
-            [model, plugin],
-          );
-          console.log(type.name(), model, plugin ? "GPL" : "MIT", result.join(" "));
-          assert.ok(result[0] && result[1] > 0 && result[1] <= 4 && result[2] && result[3] === 1);
+  const headers = {
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Embedder-Policy": "require-corp",
+  };
+  const config = { root, base: "/games/shogi/", logLevel: "error", configFile: false };
+  const options = { host: "127.0.0.1", port: 0 };
+  async function inspect(server, browsers, isolated) {
+    try {
+      const url = server.resolvedUrls.local[0];
+      for (const type of browsers) {
+        const browser = await type.launch(
+          type === webkit && process.env.WEBKIT_EXECUTABLE
+            ? { executablePath: process.env.WEBKIT_EXECUTABLE }
+            : {},
+        );
+        try {
+          const page = await browser.newPage({
+            viewport: { width: 390, height: 844 },
+            isMobile: true,
+            hasTouch: true,
+          });
+          const errors = [];
+          page.on("pageerror", (error) => errors.push(error.message));
+          page.on("console", (msg) => {
+            if (msg.type() === "error") console.error(msg.text().slice(0, 400));
+          });
+          await page.goto(url);
+          await page.waitForFunction(() => typeof window.search === "function");
+          assert.equal(await page.evaluate(() => crossOriginIsolated), isolated);
+          const trials = isolated
+            ? [
+                ["chinpansy3", false],
+                ["11mini", false],
+                ["11micro", true],
+                ["11mini", true],
+              ]
+            : [["chinpansy1.3", false]];
+          for (const [model, plugin] of trials) {
+            const result = await page.evaluate(
+              ([model, plugin]) => window.search(model, plugin),
+              [model, plugin],
+            );
+            console.log(type.name(), model, plugin ? "GPL" : "MIT", result.join(" "));
+            assert.ok(result[0] && result[1] > 0 && result[1] <= 4 && result[2] && result[3] === 1);
+          }
+          if (!isolated)
+            await assert.rejects(
+              page.evaluate(() => window.search("11mini", true)),
+              /Cross-Origin/,
+            );
+          assert.deepEqual(errors, []);
+        } finally {
+          await browser.close();
         }
-        if (!isolated)
-          await assert.rejects(
-            page.evaluate(() => window.search("11mini", true)),
-            /Cross-Origin/,
-          );
-        assert.deepEqual(errors, []);
-      } finally {
-        await browser.close();
       }
+    } finally {
+      await server.close();
     }
-  } finally {
-    await server.close();
   }
-}
 
-const dev = await createServer({ ...config, server: options });
-await dev.listen();
-await inspect(dev, [chromium], false);
-await build(config);
-await inspect(
-  await preview({ ...config, preview: { ...options, headers } }),
-  [chromium, webkit],
-  true,
-);
+  const dev = await createServer({ ...config, server: options });
+  await dev.listen();
+  await inspect(dev, [chromium], false);
+  await build(config);
+  await inspect(
+    await preview({ ...config, preview: { ...options, headers } }),
+    [chromium, webkit],
+    true,
+  );
+}

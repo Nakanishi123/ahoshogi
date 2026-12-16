@@ -25,7 +25,7 @@ test: build
 pack: build
     npm run test:pack
 
-browser: pack
+browser: build
     npm run test:browser
 
 ci: lint test browser
