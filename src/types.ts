@@ -1,6 +1,9 @@
 export type Model = "chinpansy3" | "chinpansy1.3" | "11mini" | "11micro";
-export type Level = "easy" | "normal" | "hard" | "max";
+export type SkillLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+export type Level = SkillLevel | "easy" | "normal" | "hard" | "max";
 export interface SearchInfo {
+  /** One-based rank in a MultiPV search. */
+  multiPV?: number;
   /** Side-to-move USI evaluation. Null for mate scores or no score yet. */
   score: number | null;
   mate: number | "+" | "-" | null;
@@ -46,4 +49,6 @@ export interface EngineOptions {
   model?: Model | Uint8Array;
   level?: Level;
   backend?: Backend;
+  /** Optional source of random samples in [0, 1) for weaker levels. */
+  random?: () => number;
 }

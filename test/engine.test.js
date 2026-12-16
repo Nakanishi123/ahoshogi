@@ -46,12 +46,14 @@ for (const [label, backend] of [
         const move = position.createMoveByUSI(result.bestMove);
         assert.ok(move && position.doMove(move));
         assert.ok(updates.length > 0);
+        assert.equal(result.bestMove, result.pv[0]);
+        if (level === "max") assert.ok(updates.every((line) => (line.multiPV ?? 1) === 1));
         assert.ok(result.nodes > 0 && result.depth > 0);
         if (level !== "max") assert.ok(result.depth <= levels[level].depth);
         moves.push(result.bestMove);
       }
       const r = await engine.search({ position: position.sfen });
-      assert.equal(r.depth, 1);
+      assert.ok(r.depth >= 1 && r.depth <= levels.easy.depth);
       assert.ok(position.isValidMove(position.createMoveByUSI(r.bestMove)));
     });
   }

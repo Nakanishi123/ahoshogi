@@ -2,7 +2,6 @@ import type {
   Backend,
   EngineOptions,
   Engine,
-  Level,
   SearchInfo,
   SearchResult,
   SearchOptions,
@@ -11,12 +10,17 @@ import type {
 import type { Position } from "tsshogi";
 import { builtin, loadModel } from "./models.js";
 import { parseInfo, positionCommand } from "./usi.js";
+import { chooseLine, preset, type Skill } from "./skill.js";
+import { guardMove } from "./tactics.js";
+export { levels, skillLevels } from "./skill.js";
 export { models, loadModel } from "./models.js";
 export type * from "./types.js";
 
 interface Job {
   board: Position;
   info: SearchInfo;
+  limits: Skill;
+  lines: Map<number, SearchInfo>;
   onInfo?: SearchOptions["onInfo"];
   resolve: (result: SearchResult) => void;
   reject: (reason: unknown) => void;
@@ -29,19 +33,10 @@ interface Session {
   worker?: UsiWorker;
   reject: (reason: unknown) => void;
   ready: Promise<void>;
+  maxPV: number;
+  multiPV: number;
 }
 
-export const levels = Object.freeze({
-  easy: Object.freeze({ depth: 1, timeMs: 100 }),
-  normal: Object.freeze({ depth: 4, timeMs: 350 }),
-  hard: Object.freeze({ depth: 8, timeMs: 1500 }),
-  max: Object.freeze({ depth: 64, timeMs: 10000 }),
-});
-
-function preset(name: Level) {
-  if (!Object.hasOwn(levels, name)) throw new RangeError("Unknown level: " + name);
-  return levels[name];
-}
 function aborted() {
   const e = new Error("Search cancelled");
   e.name = "AbortError";
@@ -55,6 +50,7 @@ export async function createEngine({
   model = "chinpansy3",
   level = "max",
   backend,
+  random = Math.random,
 }: EngineOptions = {}): Promise<Engine> {
   preset(level);
   const weights = await loadModel(model);
@@ -91,7 +87,7 @@ export async function createEngine({
       resolveReady = resolve;
       rejectReady = reject;
     });
-    const session: Session = { ready, reject: rejectReady };
+    const session: Session = { ready, reject: rejectReady, maxPV: 1, multiPV: 1 };
     connection = session;
     const timer = setTimeout(() => fail(new Error("Engine initialization timed out")), 30000);
     function fail(error: unknown) {
@@ -104,7 +100,9 @@ export async function createEngine({
       if (connection !== session) return;
       try {
         const text = line.trim();
-        if (text === "usiok") {
+        if (text.startsWith("option name MultiPV ")) {
+          session.maxPV = Number(text.match(/\bmax (\d+)/)?.[1] ?? 8) || 1;
+        } else if (text === "usiok") {
           session.worker!.send("isready");
         } else if (text === "readyok") {
           session.worker!.send("usinewgame");
@@ -112,8 +110,22 @@ export async function createEngine({
         } else if (active && active.started !== undefined && text.startsWith("info ")) {
           const update = parseInfo(text);
           if (Object.keys(update).length) {
-            Object.assign(active.info, update);
-            active.onInfo?.({ ...active.info, pv: [...active.info.pv] });
+            const rank = update.multiPV ?? 1;
+            const info =
+              rank === 1 ? Object.assign(active.info, update) : { ...emptyInfo(), ...update };
+            if (session.multiPV > 1 && update.pv?.length) {
+              if (rank === 1) active.lines.clear();
+              else active.lines.delete(rank);
+              if (
+                update.depth &&
+                (update.score != null || update.mate != null) &&
+                !/\b(?:lowerbound|upperbound)\b/.test(text)
+              ) {
+                const move = active.board.createMoveByUSI(update.pv[0]);
+                if (move && active.board.isValidMove(move)) active.lines.set(rank, { ...info });
+              }
+            }
+            active.onInfo?.({ ...info, pv: [...info.pv] });
           }
         } else if (active && active.started !== undefined && text.startsWith("bestmove ")) {
           const [, bestMove, , ponder] = text.split(/\s+/);
@@ -127,7 +139,19 @@ export async function createEngine({
           if (!info.elapsedMs) info.elapsedMs = Math.round(performance.now() - job.started!);
           if (!info.nps && info.elapsedMs)
             info.nps = Math.round((1000 * info.nodes) / info.elapsedMs);
-          finish(job, null, { ...info, bestMove, ponder });
+          const best = { ...info, bestMove, ponder };
+          if (job.limits.candidates === 1) return finish(job, null, best);
+          if (best.pv.length && best.pv[0] !== bestMove) {
+            // A time cutoff can change the final move after the last info line.
+            best.pv = [bestMove];
+            best.score = best.mate = null;
+            best.multiPV = undefined;
+          }
+          const selected = chooseLine(best, job.lines, job.limits, random);
+          guardMove(job.board, best, selected, job.lines, () => active !== job).then(
+            (result) => finish(job, null, result),
+            (error) => finish(job, error),
+          );
         }
       } catch (e) {
         fail(e);
@@ -173,7 +197,17 @@ export async function createEngine({
       if (signal?.aborted) throw aborted();
       const { cmd, board } = positionCommand(position, moves);
       return new Promise<SearchResult>((resolve, reject) => {
-        const job: Job = { resolve, reject, signal, board, onInfo, info: emptyInfo(), abort: stop };
+        const job: Job = {
+          resolve,
+          reject,
+          signal,
+          board,
+          limits,
+          lines: new Map(),
+          onInfo,
+          info: emptyInfo(),
+          abort: stop,
+        };
         signal?.addEventListener("abort", stop, { once: true });
         active = job;
         connect()
@@ -181,7 +215,14 @@ export async function createEngine({
             if (active !== job) return;
             job.started = performance.now();
             job.timer = setTimeout(() => finish(job, Error("Search timed out")), ms + 10000);
-            const worker = connection!.worker!;
+            const session = connection!;
+            const worker = session.worker!;
+            const width =
+              limits.candidates === 1 ? 1 : Math.min(session.maxPV, Math.max(4, limits.candidates));
+            if (session.multiPV !== width) {
+              worker.send("setoption name MultiPV value " + width);
+              session.multiPV = width;
+            }
             worker.send(cmd);
             const go =
               limits.depth === 64

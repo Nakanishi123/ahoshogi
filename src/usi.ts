@@ -37,6 +37,8 @@ export function parseInfo(line: string): Partial<SearchInfo> {
     if (i > 0 && Number.isFinite(Number(list[i + 1])))
       data[key === "time" ? "elapsedMs" : key] = Number(list[i + 1]);
   }
+  const rank = list.indexOf("multipv");
+  if (rank > 0) data.multiPV = Number(list[rank + 1]);
   const score = list.indexOf("score");
   if (score > 0) {
     const value = list[score + 2];

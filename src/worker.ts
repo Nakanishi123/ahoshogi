@@ -50,7 +50,7 @@ export function installWorker() {
         engine.request({ command: "search", depth, movetime_ms: ms, multi_pv: multiPV }),
       )!;
       const lines: [number, string[]][] = [[r.score, r.pv], ...r.alternatives];
-      // With selective search a later unrestricted score can exceed an earlier one.
+      // With selective search a later full-window score can exceed an earlier one.
       lines.sort(([a], [b]) => b - a);
       for (const [index, [score, pv]] of lines.entries()) {
         // The engine reserves scores above its maximum NNUE evaluation for forced wins.

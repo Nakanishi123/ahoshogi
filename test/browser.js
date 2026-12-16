@@ -14,11 +14,12 @@ export async function testBrowser(root) {
 import {createEngine} from 'ahoshogi'
 window.search = async (name,plugin) => {
  const backend = plugin ? (await import('ahoshogi-yaneuraou')).yaneuraou : undefined
- const engine=await createEngine({model:name,backend})
+ const engine=await createEngine({model:name,backend,random:()=>0.9999})
  try {
-   const r=await engine.search({level:'normal',moves:['7g7f']})
-   const s=await engine.search({level:'easy',moves:['7g7f',r.bestMove]})
-   return [r.bestMove,r.depth,s.bestMove,s.depth]
+   const r=await engine.search({level:5,moves:['7g7f']})
+   let width=0
+   const s=await engine.search({level:'easy',timeMs:2000,moves:['7g7f',r.bestMove],onInfo:i=>{width=Math.max(width,i.multiPV??1)}})
+   return [r.bestMove,r.depth,s.bestMove,s.depth,width,s.pv[0]]
  } finally {engine.dispose()}
 }
 `,
@@ -67,7 +68,9 @@ window.search = async (name,plugin) => {
               [model, plugin],
             );
             console.log(type.name(), model, plugin ? "GPL" : "MIT", result.join(" "));
-            assert.ok(result[0] && result[1] > 0 && result[1] <= 4 && result[2] && result[3] === 1);
+            assert.ok(result[0] && result[1] > 0 && result[1] <= 6 && result[2] && result[3] === 3);
+            assert.equal(result[4], 8);
+            assert.equal(result[2], result[5]);
           }
           if (!isolated)
             await assert.rejects(
