@@ -34,3 +34,8 @@ ci: lint test browser
 wasm target="browser":
     bash packages/yaneuraou/build.sh {{quote(target)}}
     just build
+
+# Optional. Rebuild the built-in MIT engines from pinned Rust sources.
+wasm-mini:
+    bash scripts/build-engine.sh
+    just build
