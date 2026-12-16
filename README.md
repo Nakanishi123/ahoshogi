@@ -2,10 +2,10 @@
 
 ブラウザとNode.js 22以上で動く将棋エンジン。ESMとTypeScriptの型定義を同梱しています。
 
+局面を採点する評価モデル（`model`）、先の手順を読む探索エンジン（`backend`）、対局の強さ（`level`）を個別に指定できます。どちらのエンジンもWASMで動きます。
+
 ```sh
-just pack
-# 利用側のプロジェクトで実行
-npm install /path/to/ahoshogi/artifacts/ahoshogi-0.1.0.tgz
+npm install ahoshogi
 ```
 
 ```ts
@@ -24,7 +24,20 @@ try {
 - `level` は 1〜10。従来の `easy`（1）、`normal`（5）、`hard`（8）、`max`（10、既定、約10秒）も使えます。`search({ level: 7, timeMs: 500 })` のように一手ごとにも変更できます。
 - `position` は `"startpos"` またはSFEN、`moves` はそこからのUSI指し手。中断は `engine.stop()` または `AbortSignal` で行い、探索中のPromiseは `AbortError` で終了します。
 
-やねうら王を使う場合は `ahoshogi-yaneuraou-0.1.0.tgz` もインストールし、`import { yaneuraou } from "ahoshogi-yaneuraou"` して `createEngine({ backend: yaneuraou })` に渡します。ブラウザでは `Cross-Origin-Opener-Policy: same-origin` と `Cross-Origin-Embedder-Policy: require-corp` が必要です。
+## 探索エンジン
+
+`backend` を省略すると、本体に同梱したRust製の [rsshogi-nnue-mini](https://github.com/nyoki-mtl/rsshogi-nnue-mini) をKA2とMultiPVに対応させた版が動きます。ブラウザで専用のレスポンスヘッダーは不要です。
+
+C++製のやねうら王を使う場合は `npm install ahoshogi-yaneuraou` で追加します。評価モデルは本体のものを共用します。
+
+```ts
+import { createEngine } from "ahoshogi";
+import { yaneuraou } from "ahoshogi-yaneuraou";
+
+const engine = await createEngine({ backend: yaneuraou, model: "11mini", level: 5 });
+```
+
+ブラウザでやねうら王を使うページには `Cross-Origin-Opener-Policy: same-origin` と `Cross-Origin-Embedder-Policy: require-corp` が必要です。
 
 ## 強さの調整
 
