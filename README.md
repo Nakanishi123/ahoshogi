@@ -1,12 +1,14 @@
 # ahoshogi
 
-ブラウザとNode.js 22以上で動く将棋エンジン。ESMとTypeScriptの型定義を同梱しています。
-
-局面を採点する評価モデル（`model`）、先の手順を読む探索エンジン（`backend`）、対局の強さ（`level`）を個別に指定できます。どちらのエンジンもWASMで動きます。
+ブラウザとNode.js 22以上で動く将棋エンジンです。`ahoshogi` ひとつに標準エンジンとやねうら王、4つの評価モデル、TypeScriptの型定義を同梱しています。
 
 ```sh
 npm install ahoshogi
 ```
+
+## 標準エンジンで一手読む
+
+`backend` を省略すると、Rust製の [rsshogi-nnue-mini](https://github.com/nyoki-mtl/rsshogi-nnue-mini) をKA2とMultiPVに対応させた版が動きます。次の例では、初手▲7六歩に対する後手の応手を調べます。
 
 ```ts
 import { createEngine } from "ahoshogi";
@@ -20,23 +22,34 @@ try {
 }
 ```
 
-- `model` は `chinpansy3`（既定）、`chinpansy1.3`、`11mini`、`11micro`。KA2の重みを `Uint8Array` でも渡せます。
-- `level` は 1〜10。従来の `easy`（1）、`normal`（5）、`hard`（8）、`max`（10、既定、約10秒）も使えます。`search({ level: 7, timeMs: 500 })` のように一手ごとにも変更できます。
-- `position` は `"startpos"` またはSFEN、`moves` はそこからのUSI指し手。中断は `engine.stop()` または `AbortSignal` で行い、探索中のPromiseは `AbortError` で終了します。
+## やねうら王に切り替える
 
-## 探索エンジン
-
-`backend` を省略すると、本体に同梱したRust製の [rsshogi-nnue-mini](https://github.com/nyoki-mtl/rsshogi-nnue-mini) をKA2とMultiPVに対応させた版が動きます。ブラウザで専用のレスポンスヘッダーは不要です。
-
-C++製のやねうら王も同梱しています。`backend: yaneuraou` で切り替えられます。ブラウザでは選んだエンジンとモデルに必要なデータを遅延読み込みします。
+同じ `ahoshogi` から `yaneuraou` を読み込み、`backend` に渡します。追加のインストールは不要です。
 
 ```ts
 import { createEngine, yaneuraou } from "ahoshogi";
 
-const engine = await createEngine({ backend: yaneuraou, model: "11mini", level: 5 });
+const engine = await createEngine({ backend: yaneuraou, model: "chinpansy3", level: 5 });
+try {
+  const result = await engine.search({ moves: ["7g7f"] });
+  console.log(result.bestMove, result.score, result.pv);
+} finally {
+  engine.dispose();
+}
 ```
 
-ブラウザでやねうら王を使うページには `Cross-Origin-Opener-Policy: same-origin` と `Cross-Origin-Embedder-Policy: require-corp` が必要です。
+ブラウザでは選んだエンジンのWASMと、指定したモデルに必要なデータを遅延読み込みします。やねうら王を使うページに限り、次のレスポンスヘッダーが必要です。
+
+```http
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Embedder-Policy: require-corp
+```
+
+## 設定
+
+- `model` は `chinpansy3`（既定）、`chinpansy1.3`、`11mini`、`11micro`。KA2の重みを `Uint8Array` でも渡せます。
+- `level` は 1〜10。従来の `easy`（1）、`normal`（5）、`hard`（8）、`max`（10、既定、約10秒）も使えます。`search({ level: 7, timeMs: 500 })` のように一手ごとにも変更できます。
+- `position` は `"startpos"` またはSFEN、`moves` はそこからのUSI指し手。中断は `engine.stop()` または `AbortSignal` で行い、探索中のPromiseは `AbortError` で終了します。
 
 ## 強さの調整
 

@@ -10,6 +10,6 @@ git push origin v0.1.0
 ```
 
 - `v0.1.0` は npm の `latest`、`v0.2.0-rc.1` は `next` へ公開されます。先頭の `v` は省略できます。
-- バージョンは CI 内だけで`package.json` に反映されます。リポジトリへの自動コミットはありません。
-- `just ci` が検証した `ahoshogi-<version>.tgz` を1つ公開します。
-- 手元で公開せず試す場合は `just pack` で `artifacts/` に生成したファイルを利用側で `npm install /path/to/package.tgz` します。
+- CI がタグのバージョンを作業用の `package.json` に反映します。リポジトリへの自動コミットはありません。
+- CI が `ahoshogi` を1つの圧縮ファイル（`.tgz`）にまとめ、別のプロジェクトにインストールしてテストします。テストに通ったファイルをそのまま npm に公開します。
+- 公開時に手元で `.tgz` を作成したり Git に登録したりする必要はありません。公開前にインストールを試す場合のみ、`just pack` で `artifacts/` に生成できます。
