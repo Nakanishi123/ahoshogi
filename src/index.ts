@@ -9,7 +9,11 @@ import type {
   UsiWorker,
 } from "./types.js";
 import type { Position } from "tsshogi";
+import { builtin, loadModel } from "./models.js";
+import { parseInfo, positionCommand } from "./usi.js";
+export { models, loadModel } from "./models.js";
 export type * from "./types.js";
+
 interface Job {
   board: Position;
   info: SearchInfo;
@@ -26,9 +30,6 @@ interface Session {
   reject: (reason: unknown) => void;
   ready: Promise<void>;
 }
-import { builtin, loadModel } from "./models.js";
-import { parseInfo, positionCommand } from "./usi.js";
-export { models, loadModel } from "./models.js";
 
 export const levels = Object.freeze({
   easy: Object.freeze({ depth: 1, timeMs: 100 }),
@@ -108,13 +109,13 @@ export async function createEngine({
         } else if (text === "readyok") {
           session.worker!.send("usinewgame");
           resolveReady();
-        } else if (active && active.started && text.startsWith("info ")) {
+        } else if (active && active.started !== undefined && text.startsWith("info ")) {
           const update = parseInfo(text);
           if (Object.keys(update).length) {
             Object.assign(active.info, update);
             active.onInfo?.({ ...active.info, pv: [...active.info.pv] });
           }
-        } else if (active && active.started && text.startsWith("bestmove ")) {
+        } else if (active && active.started !== undefined && text.startsWith("bestmove ")) {
           const [, bestMove, , ponder] = text.split(/\s+/);
           const job = active;
           if (!["win", "resign"].includes(bestMove)) {
