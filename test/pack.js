@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import assert from "node:assert/strict";
+import models from "../src/mahjong/models.json" with { type: "json" };
 
 const [pkg] = JSON.parse(
   execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { encoding: "utf8" }),
@@ -19,9 +20,7 @@ for (const file of [
   "dist/mahjong/index.js",
   "dist/mahjong/index.d.ts",
   "dist/mahjong/sdk/mikiri.wasm",
-  "dist/mahjong/models/three-q4.mikiriq",
-  "dist/mahjong/models/four-q4.mikiriq",
-  "dist/mahjong/models/fourH-q4.mikiriq",
+  ...Object.keys(models).map((key) => `dist/mahjong/models/${key}.mikiriq`),
   "licenses/MIAI-MODEL-LICENSE.txt",
   "dist/reversi/index.d.ts",
   "dist/reversi/browser.js",

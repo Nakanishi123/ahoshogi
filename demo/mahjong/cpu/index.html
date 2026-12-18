@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#101e19" />
+    <title>四人麻雀・CPU対戦 | ahoshogi</title>
+    <link rel="stylesheet" href="../../style.css" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="top">
+        <a class="brand" href="../../"
+          ><span class="brand-icon" aria-hidden="true"></span> ahoshogi</a
+        >
+        <nav>
+          <a href="../">局面解析</a> · <a href="../../shogi/">将棋</a> · <a href="../../">オセロ</a>
+        </nav>
+      </header>
+      <main>
+        <section id="lobby">
+          <div class="poster">
+            <div class="eyebrow">四人麻雀　／　CPU対戦</div>
+            <h1>東風戦</h1>
+            <p>あなたと CPU 3人の対局です。</p>
+            <div id="illustration" aria-hidden="true"></div>
+          </div>
+          <form id="setup">
+            <fieldset>
+              <legend>CPUの強さ</legend>
+              <label
+                ><input type="radio" name="level" value="beginner" checked /><b>入門</b
+                ><small>手の進みを重視・モデル不要</small></label
+              >
+              <label
+                ><input type="radio" name="level" value="normal" /><b>ふつう</b
+                ><small>AIの有力な候補から選択</small></label
+              >
+              <label
+                ><input type="radio" name="level" value="strong" /><b>強い</b
+                ><small>AIの最上位の合法手を選択</small></label
+              >
+            </fieldset>
+            <p class="note">ふつう・強いは初回に約14 MBのモデルを読み込みます。</p>
+            <button class="accent" id="start">対局開始</button>
+            <div id="loading" role="status"></div>
+          </form>
+        </section>
+        <section id="game" hidden>
+          <div class="match-bar"><b id="level"></b><button id="leave">対局をやめる</button></div>
+          <div id="table">
+            <div id="center"></div>
+            <section class="seat" id="seat2"></section>
+            <section class="seat" id="seat3"></section>
+            <section class="seat" id="seat1"></section>
+            <section class="seat" id="seat0"></section>
+          </div>
+          <div id="tray">
+            <div id="status" role="status"></div>
+            <div id="moves"></div>
+            <div id="hand" aria-label="あなたの手牌"></div>
+          </div>
+        </section>
+        <dialog id="result" aria-labelledby="result-title">
+          <h2 id="result-title"></h2>
+          <p id="detail"></p>
+          <ol id="scores"></ol>
+          <button id="continue" class="accent"></button>
+        </dialog>
+        <p id="error" role="alert"></p>
+        <details class="help">
+          <summary>遊び方とルール</summary>
+          <p>
+            手牌を押して打牌します。リーチは宣言後に切る牌を選びます。鳴きや和了は表示されたボタンで選び、鳴かないときは見送ります。
+          </p>
+          <p>
+            25,000点持ち、赤各1枚、喰いタン・ダブロンあり。テンパイ連荘、トビ終了あり、南入なし。リーチ後は和了・暗槓の選択がなければ自動でツモ切りします。
+          </p>
+        </details>
+      </main>
+      <footer>
+        <a href="https://riichi.miai.moe/">Miai Mahjong by nanomena</a
+        ><span
+          ><a href="../../models/mahjong/v2612/MODEL-LICENSE.txt">モデル</a> ·
+          <a href="./LICENSE.txt">majiang-core</a></span
+        >
+      </footer>
+    </div>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

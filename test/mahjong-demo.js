@@ -17,7 +17,12 @@ try {
     const page = await browser.newPage({ viewport: { width: 360, height: 840 } });
     const paths = [];
     const errors = [];
-    page.on("request", (request) => paths.push(new URL(request.url()).pathname));
+    const origin = new URL(server.resolvedUrls.local[0]).origin;
+    page.context().on("request", (request) => {
+      const url = new URL(request.url());
+      if (url.origin !== origin) errors.push(request.url());
+      paths.push(url.pathname);
+    });
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(server.resolvedUrls.local[0]);
     await page.getByRole("link", { name: "麻雀", exact: true }).click();

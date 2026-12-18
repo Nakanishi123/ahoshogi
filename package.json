@@ -59,13 +59,14 @@
     "pretest": "npm run build",
     "build:engines": "bash scripts/build-engines.sh",
     "build:reversi": "bash engine/reversi/build.sh && tsc -p tsconfig.json && node scripts/build-reversi.js",
-    "build:pages": "bash engine/mini/build.sh && bash engine/reversi/build.sh && bash engine/mahjong/build.sh --all-models && tsc -p tsconfig.json && node scripts/build.js --pages && vite build --config demo/vite.config.js && node scripts/check-pages.js",
+    "build:pages": "bash engine/mini/build.sh && bash engine/reversi/build.sh && bash engine/mahjong/build.sh && tsc -p tsconfig.json && node scripts/build.js --pages && vite build --config demo/vite.config.js && node scripts/check-pages.js",
     "build:mahjong": "bash engine/mahjong/build.sh && tsc -p tsconfig.json && node scripts/build-mahjong.js"
   },
   "dependencies": {
     "tsshogi": "2.3.4"
   },
   "devDependencies": {
+    "@kobalab/majiang-core": "1.4.1",
     "@types/node": "22.20.8",
     "oxfmt": "0.83.0",
     "oxlint": "1.98.0",

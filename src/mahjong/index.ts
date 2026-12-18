@@ -1,4 +1,4 @@
-import { bundledQ4 } from "./bundled-model.js";
+import { bundledModel } from "./bundled-model.js";
 import { createTransport, localModel } from "#mahjong-transport";
 import { MikiriClient } from "./sdk/index.js";
 import models from "./models.json" with { type: "json" };
@@ -13,8 +13,6 @@ export type {
   MahjongVariant,
   MjaiEvent,
 } from "./types.js";
-
-const remoteModelBase = "https://nakanishi123.github.io/ahoshogi/models/mahjong/v2612/";
 
 /** 座席ごとのMJAIイベント列を解析する、独立した麻雀Workerを起動します。 */
 export async function createMahjongEngine(options: MahjongOptions = {}): Promise<MahjongEngine> {
@@ -36,7 +34,7 @@ export async function createMahjongEngine(options: MahjongOptions = {}): Promise
     if (!base.pathname.endsWith("/")) base.pathname += "/";
     modelUrl = new URL(key + ".mikiriq", base);
   } else {
-    modelUrl = bits === 4 ? bundledQ4(variant) : new URL(key + ".mikiriq", remoteModelBase);
+    modelUrl = bundledModel(key);
   }
   const bytes = await localModel(modelUrl, model.sha256);
   const workerUrl = options.workerUrl === undefined ? undefined : new URL(options.workerUrl);

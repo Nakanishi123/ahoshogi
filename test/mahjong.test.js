@@ -24,23 +24,29 @@ function fixture(variant) {
   ];
 }
 
-test("麻雀の公開サブパスから同梱Q4をオフラインで読み、着手を返す", async () => {
-  for (const variant of ["three", "four", "fourH"]) {
-    const engine = await createMahjongEngine({ variant });
-    try {
-      const result = await engine.feed(fixture(variant), { withOutcome: true });
-      assert.equal(engine.backend, "wasm");
-      assert.equal(result.acted, true);
-      assert.equal(result.reply.actor, 0);
-      assert.equal(result.value_probs?.length, 64);
-      assert.equal(result.top_k.length, 3);
-      assert.equal(result.reply.type, "dahai");
-      assert.ok([...fixture(variant)[1].tehais[0], "5p"].includes(result.reply.pai));
-    } finally {
-      await engine.close();
+for (const bits of [2, 4, 8]) {
+  test(`麻雀の公開サブパスから同梱Q${bits}をオフラインで読み、着手を返す`, async () => {
+    for (const variant of ["three", "four", "fourH"]) {
+      const engine = await createMahjongEngine({
+        variant,
+        bits,
+        onDownloadProgress: () => assert.fail("同梱モデルにネットワークは不要です"),
+      });
+      try {
+        const result = await engine.feed(fixture(variant), { withOutcome: true });
+        assert.equal(engine.backend, "wasm");
+        assert.equal(result.acted, true);
+        assert.equal(result.reply.actor, 0);
+        assert.equal(result.value_probs?.length, 64);
+        assert.equal(result.top_k.length, 3);
+        assert.equal(result.reply.type, "dahai");
+        assert.ok([...fixture(variant)[1].tehais[0], "5p"].includes(result.reply.pai));
+      } finally {
+        await engine.close();
+      }
     }
-  }
-});
+  });
+}
 
 test("三麻の存在しない座席と不明モデルを拒否する", async () => {
   await assert.rejects(createMahjongEngine({ variant: "three", seat: 3 }), RangeError);

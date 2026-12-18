@@ -180,6 +180,7 @@ try {
       if (url.protocol === "blob:") continue;
       assert.equal(url.origin, origin, request);
       assert.ok(url.pathname.startsWith(base), request);
+      assert.doesNotMatch(url.pathname, /mikiri/i, request);
       assert.doesNotMatch(
         url.pathname,
         /yaneuraou|pthread\.asset|glue\.asset|(?:2048|4096)\.asset|reversi-(?:wasm|model|worker)/i,

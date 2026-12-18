@@ -52,11 +52,10 @@ def build(name, output, bits):
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("output", type=Path)
-    p.add_argument("--all-models", action="store_true")
     args = p.parse_args()
     for name in ("models", "download"):
         (args.output / name).mkdir(parents=True, exist_ok=True)
-    bits = (2, 4, 8) if args.all_models else (4,)
+    bits = (2, 4, 8)
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
         for result in pool.map(lambda n: build(n, args.output, bits), NAMES):
             pass

@@ -32,7 +32,7 @@ jobs:
         run: |
           source engine/toolchains.env
           CARGO_TARGET_DIR="$PWD/.work/cargo-target" cargo "+$MINI_RUST_VERSION" test --locked --manifest-path engine/reversi/Cargo.toml
-      - run: node --test test/reversi.test.js test/mahjong.test.js
+      - run: node --test test/reversi.test.js test/mahjong.test.js test/mahjong-cpu.test.js
       - run: node engine/reversi/check-wasm.mjs
       - name: 実ブラウザで将棋・オセロ・麻雀を確認
         run: |
@@ -40,6 +40,7 @@ jobs:
           node test/reversi-demo.js
           node test/shogi-demo.js
           node test/mahjong-demo.js
+          node test/mahjong-cpu-demo.js
       - name: PRにプレビューを保存
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

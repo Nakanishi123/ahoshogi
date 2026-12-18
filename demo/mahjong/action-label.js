@@ -15,7 +15,7 @@ const moves = {
 const honors = { E: "東", S: "南", W: "西", N: "北", P: "白", F: "發", C: "中" };
 const suits = { m: "萬", p: "筒", s: "索" };
 
-function tileLabel(tile) {
+export function tileLabel(tile) {
   if (Object.hasOwn(honors, tile)) return honors[tile];
   const match = /^([1-9])([mps])(r?)$/.exec(tile);
   if (!match) return tile;
