@@ -2,6 +2,7 @@ import type { WorkerInput, WorkerOutput } from "./types.js";
 
 interface EngineExports extends WebAssembly.Exports {
   memory: WebAssembly.Memory;
+  model_len(): number;
   model_ptr(): number;
   model_load(length: number): number;
   search(player: bigint, opponent: bigint, depth: number, nodeLimit: number): number;
@@ -31,14 +32,13 @@ export function installReversiWorker(): void {
             },
           });
           const exports = instance.exports as EngineExports;
-          const destination = new Uint8Array(
-            exports.memory.buffer,
-            exports.model_ptr() >>> 0,
-            data.model.byteLength,
-          );
+          const length = exports.model_len() >>> 0;
+          if (data.model.byteLength !== length) throw new Error("Invalid Reversi model length");
+          const pointer = exports.model_ptr() >>> 0;
+          if (!pointer) throw new Error("Reversi model buffer unavailable");
+          const destination = new Uint8Array(exports.memory.buffer, pointer, length);
           destination.set(data.model);
-          if (!exports.model_load(data.model.byteLength))
-            throw new Error("Invalid Reversi weights");
+          if (!exports.model_load(length)) throw new Error("Invalid Reversi weights");
           engine = exports;
           scope.postMessage({ id: data.id, ok: true, value: null });
           return;

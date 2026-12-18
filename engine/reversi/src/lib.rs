@@ -408,6 +408,11 @@ fn run_search(
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn model_len() -> usize {
+    MODEL_BYTES
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn model_ptr() -> usize {
     MODEL.with(|model| {
         model.try_borrow_mut().map_or(0, |mut m| {

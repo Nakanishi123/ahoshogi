@@ -14,6 +14,7 @@ const { instance } = await WebAssembly.instantiate(binary, {
   env: { reversi_should_stop: () => stop() },
 });
 const w = instance.exports;
+assert.equal(w.model_len(), weights.length, "model buffer capacity");
 new Uint8Array(w.memory.buffer, w.model_ptr(), weights.length).set(weights);
 assert.equal(w.model_load(weights.length - 1), 0, "reject truncated length");
 assert.equal(w.model_load(weights.length), 1);

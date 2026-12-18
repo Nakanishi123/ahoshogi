@@ -22,6 +22,7 @@ WASMの出力先は `.work/engines/reversi/engine.wasm`。既定の探索は読�
 ## WASMとの接続
 
 盤面は手番側・相手側のビット盤で渡します。a1が0、h8が63です。
-`model_ptr()` が返すメモリに重みをコピーし、`model_load(サイズ)` で初期化します。
+`model_ptr()` が返す位置へ重みをコピーします。先に `model_len()` と重みのバイト数が一致することを確認してください。
+コピー後に`model_load(サイズ)` で初期化します。
 `search(手番側, 相手側, 深さ, ノード上限)` は着手位置を返し、打てない場合は `-1` を返します。
 探索の詳細は `last_score()`、`last_depth()`、`last_nodes()`、`last_exact()` で取得できます。

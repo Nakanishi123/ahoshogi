@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
+import { spawn } from "../dist/reversi/node.js";
 import {
   createReversiEngine,
   initialReversiPosition,
@@ -117,3 +119,18 @@ test("Reversi engine disposes queued work and rejects later searches", async () 
   await rejected;
   await assert.rejects(engine.search({ position }), /disposed/);
 });
+
+test(
+  "Reversi worker rejects weights with the wrong size before loading",
+  { timeout: 5000 },
+  async (t) => {
+    const wasm = readFileSync(new URL("../.work/engines/reversi/engine.wasm", import.meta.url));
+    const length = readFileSync(new URL("../engine/reversi/model.bin", import.meta.url)).length;
+    const answer = await new Promise((resolve, reject) => {
+      const transport = spawn(resolve, reject);
+      t.after(() => transport.terminate());
+      transport.send({ type: "init", id: 1, wasm, model: new Uint8Array(length + 1) });
+    });
+    assert.deepEqual(answer, { id: 1, ok: false, error: "Invalid Reversi model length" });
+  },
+);
