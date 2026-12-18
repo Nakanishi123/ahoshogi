@@ -45,6 +45,11 @@ try {
     });
 
     await page.goto(server.resolvedUrls.local[0]);
+    assert.equal(await page.evaluate(() => globalThis.crossOriginIsolated), false);
+    assert.equal(
+      await page.getByRole("link", { name: "将棋", exact: true }).getAttribute("href"),
+      "./shogi/",
+    );
     const tiles = page.locator(".cell");
     const legal = page.locator('.cell[data-legal="true"]');
     const black = page.locator('#board .cell[data-stone="black"]');

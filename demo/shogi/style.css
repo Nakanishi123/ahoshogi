@@ -1,0 +1,206 @@
+.shogi-files {
+  grid-template-columns: repeat(9, 1fr);
+}
+
+.shogi-ranks,
+.shogi-board {
+  grid-template-rows: repeat(9, minmax(0, 1fr));
+}
+
+.shogi-board {
+  --wood: #d8ac66;
+  border-color: #785027;
+  background: #875d30;
+}
+
+.shogi-board .row {
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+}
+
+.shogi-square {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  border: 0;
+  padding: 0;
+  background: var(--wood);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.shogi-square[aria-disabled="false"] {
+  cursor: pointer;
+}
+
+.shogi-square[aria-disabled="false"]:hover {
+  background: #e8bc76;
+}
+
+.shogi-square:focus-visible {
+  outline: 2px solid #295634;
+  outline-offset: -2px;
+  z-index: 1;
+}
+
+.shogi-square[data-selected="true"] {
+  background: #c3d282;
+}
+
+.shogi-square[data-last="true"] {
+  background: #efc985;
+  box-shadow: inset 0 0 0 2px #9c6530;
+}
+
+.shogi-square[data-origin="true"] {
+  background: #e2b878;
+}
+
+.shogi-square[data-legal="true"]::after {
+  position: absolute;
+  z-index: 1;
+  width: 23%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #285f4259;
+  border: 1px solid #214832;
+  content: "";
+}
+
+.shogi-square[data-piece][data-legal="true"]::after {
+  width: 88%;
+  background: transparent;
+  border: 2px solid #2e6544;
+}
+
+.shogi-piece {
+  display: grid;
+  width: 85%;
+  height: 84%;
+  place-items: center;
+  padding-top: 11%;
+  color: #1c2117;
+  background: linear-gradient(110deg, #f9e8bb, #e9c883);
+  clip-path: polygon(50% 1%, 83% 13%, 97% 98%, 3% 98%, 17% 13%);
+  box-shadow: inset 0 -0.22rem #ab793e56;
+  font-size: clamp(0.94rem, 4.6vw, 2rem);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.shogi-square[data-side="white"] .shogi-piece {
+  transform: rotate(180deg);
+}
+
+.shogi-piece[data-promoted="true"] {
+  color: #8b3020;
+}
+
+.shogi-hand-section + .shogi-hand-section {
+  margin-top: 0.75rem;
+}
+
+.shogi-hand-section h2 {
+  margin: 0 0 0.3rem;
+  font-size: 0.89rem;
+}
+
+.shogi-hand-section small {
+  margin-left: 0.3rem;
+}
+
+.shogi-hand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  min-height: 2rem;
+}
+
+.shogi-hand button,
+.shogi-hand span[data-type] {
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+  color: #f5e2ae;
+  background: #263c30;
+  font: inherit;
+  font-size: 0.95rem;
+}
+
+.shogi-hand button:not(:disabled) {
+  cursor: pointer;
+}
+
+.shogi-hand button[aria-pressed="true"] {
+  color: #19291d;
+  background: var(--accent);
+}
+
+.shogi-hand .shogi-empty {
+  align-self: center;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+#shogi-status {
+  margin: 0;
+  min-height: 1.55em;
+  font-weight: 650;
+}
+
+#shogi-status[data-phase="human"],
+#shogi-status[data-phase="promotion"],
+#shogi-status[data-phase="ended"] {
+  color: var(--accent);
+}
+
+.shogi-record {
+  display: flex;
+  gap: 0.35rem;
+  margin: 0.35rem 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.shogi-record #shogi-last {
+  margin-left: 0.5rem;
+}
+
+.shogi-promotion {
+  margin-bottom: 0.55rem;
+}
+
+.shogi-promotion[hidden] {
+  display: none;
+}
+
+.shogi-panel summary {
+  cursor: pointer;
+}
+
+.shogi-panel details p {
+  margin-bottom: 0;
+}
+
+@media (max-width: 46rem) {
+  .shogi-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.4rem 0.75rem;
+  }
+
+  .shogi-panel > :not(.shogi-hand-section) {
+    grid-column: 1 / -1;
+  }
+
+  .shogi-hand-section + .shogi-hand-section {
+    margin-top: 0;
+  }
+}
+
+.shogi-piece[hidden],
+.shogi-hand [hidden] {
+  display: none;
+}

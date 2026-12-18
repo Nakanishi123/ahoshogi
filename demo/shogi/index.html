@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#101e19" />
+    <meta name="description" content="ブラウザで遊べる、先手対AIの将棋デモ。" />
+    <title>将棋対局 | ahoshogi</title>
+    <link rel="stylesheet" href="../style.css" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="top">
+        <a class="brand" href="../"><span class="brand-icon" aria-hidden="true"></span> ahoshogi</a>
+        <a href="../">オセロへ <span aria-hidden="true">↗</span></a>
+      </header>
+      <main>
+        <div class="intro">
+          <span class="eyebrow">ブラウザで遊ぶ</span>
+          <h1>将棋対局</h1>
+          <p>あなたが先手です。駒を選ぶと、指せるマスが表示されます。</p>
+        </div>
+        <div class="layout shogi-layout">
+          <section class="table" aria-label="対局盤">
+            <div class="files shogi-files" aria-hidden="true">
+              <span>9</span><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span
+              ><span>3</span><span>2</span><span>1</span>
+            </div>
+            <div class="ranks shogi-ranks" aria-hidden="true">
+              <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span
+              ><span>六</span><span>七</span><span>八</span><span>九</span>
+            </div>
+            <div
+              id="shogi-board"
+              class="board shogi-board"
+              role="grid"
+              aria-label="将棋の盤面"
+              aria-describedby="shogi-help"
+            ></div>
+          </section>
+          <aside class="panel shogi-panel" aria-label="対局情報">
+            <section class="shogi-hand-section" aria-labelledby="player-hand-label">
+              <h2 id="player-hand-label">あなた <small>先手</small></h2>
+              <div id="shogi-black-hand" class="shogi-hand"></div>
+            </section>
+            <section class="shogi-hand-section" aria-labelledby="ai-hand-label">
+              <h2 id="ai-hand-label">AI <small>後手</small></h2>
+              <div id="shogi-white-hand" class="shogi-hand"></div>
+            </section>
+            <div class="turn-panel">
+              <p class="turn-label">対局状況</p>
+              <p
+                id="shogi-status"
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
+                data-phase="loading"
+              >
+                AIを準備しています…
+              </p>
+              <p class="shogi-record">
+                <span id="shogi-ply">0</span>手 <span id="shogi-last">開始局面</span>
+              </p>
+            </div>
+            <div class="actions shogi-promotion" id="shogi-promotion" hidden>
+              <button id="shogi-promote" type="button" class="accent">成る</button>
+              <button id="shogi-unpromoted" type="button">成らない</button>
+              <button id="shogi-cancel" type="button">戻る</button>
+            </div>
+            <div class="actions">
+              <button id="shogi-reset" type="button">最初から</button>
+            </div>
+            <details class="help">
+              <summary>操作方法</summary>
+              <p id="shogi-help">
+                駒と移動先を順に選びます。持ち駒を打つには、先手の持ち駒を選びます。矢印キーとEnterで操作し、Escで選択を解除できます。
+              </p>
+            </details>
+          </aside>
+        </div>
+      </main>
+      <footer>AIの探索はこのブラウザ内で動きます。<span>WASM · 11micro</span></footer>
+      <noscript>遊ぶにはJavaScriptを有効にしてください。</noscript>
+    </div>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

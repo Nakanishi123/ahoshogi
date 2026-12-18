@@ -49,28 +49,30 @@ const sdk = readFileSync(miniRoot + "/mini.js", "utf8").replace(
 );
 emit("worker", sdk + "\n" + ";(" + installWorker.toString() + ")()");
 
-// Browser builds share the Emscripten glue. Node loads its .cjs and WASM directly.
-const yaneuraou = yaneRoot + "/wasm/browser/";
-for (const width of [2048, 4096]) {
-  const base = yaneuraou + width + "/yaneuraou.";
-  emitBinary(String(width), readFileSync(base + "wasm"));
-  for (const file of ["js", "worker.js"]) {
-    const code = readFileSync(base + file, "utf8");
-    if (width === 2048) emit(file === "js" ? "glue" : "pthread", code);
-    else if (code !== readFileSync(yaneuraou + "2048/yaneuraou." + file, "utf8"))
-      throw Error("Unexpected glue difference");
+if (!process.argv.includes("--pages")) {
+  // Browser builds share the Emscripten glue. Node loads its .cjs and WASM directly.
+  const yaneuraou = yaneRoot + "/wasm/browser/";
+  for (const width of [2048, 4096]) {
+    const base = yaneuraou + width + "/yaneuraou.";
+    emitBinary(String(width), readFileSync(base + "wasm"));
+    for (const file of ["js", "worker.js"]) {
+      const code = readFileSync(base + file, "utf8");
+      if (width === 2048) emit(file === "js" ? "glue" : "pthread", code);
+      else if (code !== readFileSync(yaneuraou + "2048/yaneuraou." + file, "utf8"))
+        throw Error("Unexpected glue difference");
+    }
   }
-}
-emit("bridge-code", bridge.toString());
+  emit("bridge-code", bridge.toString());
 
-// Keep native runtime artifacts and the exact patched GPL source with the npm distribution.
-for (const [name, source] of [
-  ["native", yaneRoot + "/wasm/node"],
-  ["corresponding-source", yaneRoot + "/source-bundle"],
-]) {
-  const dest = "dist/yaneuraou/" + name;
-  rmSync(dest, { recursive: true, force: true });
-  cpSync(source, dest, { recursive: true });
+  // Keep native runtime artifacts and the exact patched GPL source with the npm distribution.
+  for (const [name, source] of [
+    ["native", yaneRoot + "/wasm/node"],
+    ["corresponding-source", yaneRoot + "/source-bundle"],
+  ]) {
+    const dest = "dist/yaneuraou/" + name;
+    rmSync(dest, { recursive: true, force: true });
+    cpSync(source, dest, { recursive: true });
+  }
 }
 
 await import("./build-reversi.js");

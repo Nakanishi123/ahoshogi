@@ -1,4 +1,4 @@
-name: Reversi demo (GitHub Pages)
+name: 対局デモ（GitHub Pages）
 on:
   pull_request:
   workflow_dispatch:
@@ -18,7 +18,9 @@ jobs:
         with:
           node-version-file: .node-version
           cache: npm
-      - name: Install the pinned WASM toolchain
+      - name: 将棋エンジンのソースを取得
+        run: git submodule update --init --depth 1 engine/mini/upstream
+      - name: 固定のWASMツールチェーンを用意
         shell: bash
         run: |
           source engine/toolchains.env
@@ -27,19 +29,20 @@ jobs:
       - run: npm run build:pages
       - run: node --test test/reversi.test.js
       - run: node engine/reversi/check-wasm.mjs
-      - name: Test a real browser game
+      - name: 実ブラウザで両方の対局を確認
         run: |
           npx --no-install playwright install --with-deps chromium
           node test/reversi-demo.js
-      - name: Save a preview for this pull request
+          node test/shogi-demo.js
+      - name: PRにプレビューを保存
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: reversi-preview
+          name: games-preview
           path: .work/pages
           include-hidden-files: true
           if-no-files-found: error
-      - name: Prepare the Pages artifact
+      - name: Pagesの公開ファイルを用意
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
@@ -60,6 +63,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy to GitHub Pages
+      - name: GitHub Pagesに公開
         id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4

@@ -1,7 +1,7 @@
 {
   "name": "ahoshogi",
   "version": "0.1.0",
-  "description": "Local shogi analysis and Reversi for browsers and Node.js, powered by WASM",
+  "description": "ブラウザとNode.jsで動く将棋・オセロのWASMエンジン",
   "license": "(MIT AND GPL-3.0-only)",
   "author": "M.Nakanishi",
   "files": [
@@ -50,7 +50,7 @@
     "pretest": "npm run build",
     "build:engines": "bash scripts/build-engines.sh",
     "build:reversi": "bash engine/reversi/build.sh && tsc -p tsconfig.json && node scripts/build-reversi.js",
-    "build:pages": "npm run build:reversi && vite build demo --base ./ --outDir ../.work/pages --emptyOutDir && node scripts/check-pages.js"
+    "build:pages": "bash engine/mini/build.sh && bash engine/reversi/build.sh && tsc -p tsconfig.json && node scripts/build.js --pages && vite build --config demo/vite.config.js && node scripts/check-pages.js"
   },
   "dependencies": {
     "tsshogi": "2.3.4"
