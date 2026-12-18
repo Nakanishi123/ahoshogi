@@ -7,7 +7,7 @@ import {
   initialReversiPosition,
   playReversi,
   reversiLegalMoves,
-} from "../dist/reversi/index.js";
+} from "ahoshogi/reversi";
 
 const FULL = (1n << 64n) - 1n;
 const mustPass = { black: FULL ^ 3n, white: 2n, turn: "white" };
