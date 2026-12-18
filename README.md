@@ -57,6 +57,30 @@ Cross-Origin-Embedder-Policy: require-corp
 
 各段階の設定は `skillLevels[5]` などで参照できます。`onInfo` の `multiPV` は候補の順位です。結果の `pv`、`score` は選んだ手に対応し、評価がないときは `score` が `null` になります。外部エンジンが MultiPV 非対応の場合は候補の抽選を省きます。
 
+## 開発用ビルド
+
+npmから利用するだけならRust、emsdk、サブモジュールは不要です。
+開発・公開用のWASMは、固定された上流ソースからビルドします（Linux）。
+
+```sh
+git submodule update --init
+npm ci --ignore-scripts
+bash scripts/install-engine-tools.sh
+npm run build:engines
+npm test
+npm run test:pack
+```
+
+- `engine/mini/`: rsshogi-nnue-miniの上流ソース、MultiPVパッチ、KA2アダプタ。
+- `engine/yaneuraou/`: やねうら王の上流ソース、WASM向けパッチとビルドスクリプト。
+- `engine/toolchains.env`: Rustと、ブラウザ用・Node用のEmscriptenの固定バージョン。
+- `assets/`: 学習済み将棋モデル。WASM・JSの生成物は `.work/engines/` と `dist/` に出力し、Gitには入れません。
+
+各パッチは上流のスナップショットにだけ適用され、サブモジュールは変更しません。
+ブラウザテストは、`npx playwright install --with-deps chromium webkit` の後、
+`npm run test:browser` で実行します。
+[やねうら王の対応ソースと再ビルド](engine/yaneuraou/README.md) · [公開手順](.github/RELEASING.md)
+
 ## License
 
 標準エンジンと共通APIは [MIT](LICENSE)。やねうら王の [本体・WASM](engine/yaneuraou/) と [接続コード](src/yaneuraou/) は [GPLv3](engine/yaneuraou/LICENSE) です。モデルなどの表示は [licenses](licenses/) にあります。

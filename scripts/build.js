@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, cpSync, rmSync } from "node:fs";
 import { installWorker } from "../dist/worker.js";
 import { bridge } from "../dist/yaneuraou/bridge.js";
 import { createHash } from "node:crypto";
@@ -6,6 +6,9 @@ import { createHash } from "node:crypto";
 // Lazy ESM chunks keep workers and models usable with zero public-directory setup.
 mkdirSync("dist/assets", { recursive: true });
 const read = (path) => readFileSync("assets/" + path);
+const engineRoot = ".work/engines";
+const miniRoot = engineRoot + "/mini";
+const yaneRoot = engineRoot + "/yaneuraou";
 const emit = (name, data) =>
   writeFileSync(
     "dist/assets/" + name + ".asset.js",
@@ -35,16 +38,19 @@ for (const [key, bytes] of Object.entries({
   mini,
   head,
   soft,
-  engine: read("engine.wasm"),
-  scaled: read("scaled.wasm"),
+  engine: readFileSync(miniRoot + "/engine.wasm"),
+  scaled: readFileSync(miniRoot + "/scaled.wasm"),
 })) {
   emitBinary(key, bytes);
 }
-const sdk = read("mini.js").toString().replace("export class MiniEngine", "class MiniEngine");
+const sdk = readFileSync(miniRoot + "/mini.js", "utf8").replace(
+  "export class MiniEngine",
+  "class MiniEngine",
+);
 emit("worker", sdk + "\n" + ";(" + installWorker.toString() + ")()");
 
 // Browser builds share the Emscripten glue. Node loads its .cjs and WASM directly.
-const yaneuraou = "engine/yaneuraou/bin/browser/";
+const yaneuraou = yaneRoot + "/wasm/browser/";
 for (const width of [2048, 4096]) {
   const base = yaneuraou + width + "/yaneuraou.";
   emitBinary(String(width), readFileSync(base + "wasm"));
@@ -56,3 +62,13 @@ for (const width of [2048, 4096]) {
   }
 }
 emit("bridge-code", bridge.toString());
+
+// Keep native runtime artifacts and the exact patched GPL source with the npm distribution.
+for (const [name, source] of [
+  ["native", yaneRoot + "/wasm/node"],
+  ["corresponding-source", yaneRoot + "/source-bundle"],
+]) {
+  const dest = "dist/yaneuraou/" + name;
+  rmSync(dest, { recursive: true, force: true });
+  cpSync(source, dest, { recursive: true });
+}

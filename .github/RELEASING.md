@@ -11,5 +11,5 @@ git push origin v0.1.0
 
 - `v0.1.0` は npm の `latest`、`v0.2.0-rc.1` は `next` へ公開されます。先頭の `v` は省略できます。
 - CI がタグのバージョンを作業用の `package.json` に反映します。リポジトリへの自動コミットはありません。
-- CI が `ahoshogi` を1つの圧縮ファイル（`.tgz`）にまとめ、別のプロジェクトにインストールしてテストします。テストに通ったファイルをそのまま npm に公開します。
-- 公開時に手元で `.tgz` を作成したり Git に登録したりする必要はありません。公開前にインストールを試す場合のみ、`just pack` で `artifacts/` に生成できます。
+- 同じジョブで固定されたサブモジュールからWASMをビルドし、Nodeとブラウザでテストします。
+- `npm pack --dry-run --json --ignore-scripts` で配布ファイルを検査し、同じ作業ディレクトリから `npm publish --ignore-scripts` します。中間tarballの作成や受け渡しはありません。

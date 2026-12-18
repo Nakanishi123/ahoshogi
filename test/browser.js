@@ -3,7 +3,9 @@ import { chromium, webkit } from "playwright";
 import { build, preview, createServer } from "vite";
 import assert from "node:assert/strict";
 
-export async function testBrowser(root) {
+export async function testBrowser(root, only) {
+  const browsers =
+    only === "webkit" ? [webkit] : only === "chromium" ? [chromium] : [chromium, webkit];
   writeFileSync(
     root + "/index.html",
     '<meta charset="utf-8"><title>ahoshogi</title><script type="module" src="./client.js"></script>',
@@ -36,11 +38,9 @@ window.search = async (name,useYaneuraOu) => {
     try {
       const url = server.resolvedUrls.local[0];
       for (const type of browsers) {
-        const browser = await type.launch(
-          type === webkit && process.env.WEBKIT_EXECUTABLE
-            ? { executablePath: process.env.WEBKIT_EXECUTABLE }
-            : {},
-        );
+        const executablePath =
+          type === chromium ? process.env.CHROMIUM_EXECUTABLE : process.env.WEBKIT_EXECUTABLE;
+        const browser = await type.launch(executablePath ? { executablePath } : {});
         try {
           const page = await browser.newPage({
             viewport: { width: 390, height: 844 },
@@ -96,7 +96,7 @@ window.search = async (name,useYaneuraOu) => {
 
   const dev = await createServer({ ...config, server: options });
   await dev.listen();
-  await inspect(dev, [chromium], false);
+  await inspect(dev, [browsers[0]], false);
   const built = await build(config);
   // Workers Static Assets limits each deployed file independently.
   let largest = 0;
@@ -113,9 +113,5 @@ window.search = async (name,useYaneuraOu) => {
   }
   console.log("Largest static asset:", largest, "bytes");
   assert.equal(yaneuraouAssets.size, 2, "different YaneuraOu widths must load separately");
-  await inspect(
-    await preview({ ...config, preview: { ...options, headers } }),
-    [chromium, webkit],
-    true,
-  );
+  await inspect(await preview({ ...config, preview: { ...options, headers } }), browsers, true);
 }

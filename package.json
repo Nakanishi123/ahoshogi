@@ -9,16 +9,7 @@
     "licenses",
     "src",
     "tsconfig.json",
-    "scripts",
-    "assets/mini.js",
-    "engine/ka2.rs",
-    "engine/multipv.patch",
-    "engine/yaneuraou/LICENSE",
-    "engine/yaneuraou/README.md",
-    "engine/yaneuraou/source",
-    "engine/yaneuraou/tools/build",
-    "engine/yaneuraou/build.sh",
-    "engine/yaneuraou/bin/node"
+    "scripts/build.js"
   ],
   "type": "module",
   "types": "./dist/index.d.ts",
@@ -43,11 +34,12 @@
     "prepack": "npm run build",
     "test": "node --test test/*.test.js",
     "test:pack": "node test/pack.js",
-    "test:browser": "node test/pack.js --browser",
+    "test:browser": "node test/run-browser.js",
     "lint": "oxlint --deny-warnings src scripts test",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
-    "pretest": "npm run build"
+    "pretest": "npm run build",
+    "build:engines": "bash scripts/build-engines.sh"
   },
   "dependencies": {
     "tsshogi": "2.3.4"

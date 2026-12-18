@@ -1,7 +1,3 @@
-*.wasm binary
 *.bin binary
 *.ka2 binary
-engine/yaneuraou/source/** -text -diff linguist-vendored
-engine/yaneuraou/tools/** -text -diff linguist-vendored
-engine/yaneuraou/bin/** -text -diff linguist-generated
-assets/mini.js linguist-vendored
+*.patch -text -whitespace
