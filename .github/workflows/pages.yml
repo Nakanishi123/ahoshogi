@@ -27,6 +27,11 @@ jobs:
           rustup toolchain install "$MINI_RUST_VERSION" --profile minimal --target wasm32-unknown-unknown
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run build:pages
+      - name: オセロのRust単体テスト
+        shell: bash
+        run: |
+          source engine/toolchains.env
+          CARGO_TARGET_DIR="$PWD/.work/cargo-target" cargo "+$MINI_RUST_VERSION" test --locked --manifest-path engine/reversi/Cargo.toml
       - run: node --test test/reversi.test.js
       - run: node engine/reversi/check-wasm.mjs
       - name: 実ブラウザで両方の対局を確認
