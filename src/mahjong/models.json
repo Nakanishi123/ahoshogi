@@ -1,0 +1,56 @@
+{
+  "four-q2": {
+    "bytes": 7719724,
+    "sha256": "58722894a2bc0e0f01a311e1b3415ffb3548d52d730470e8a0546a9e92fe61f2",
+    "players": 4,
+    "bot": "A"
+  },
+  "four-q4": {
+    "bytes": 13864812,
+    "sha256": "a2df21a6431b7b4418bf580160a5f5a258e8dcd7ca6a1c785165d4088f8c1d27",
+    "players": 4,
+    "bot": "A"
+  },
+  "four-q8": {
+    "bytes": 26154988,
+    "sha256": "a562af47a9596e95667e0d2640059d1bb2b84315105db08eddecb2a5af01a3a0",
+    "players": 4,
+    "bot": "A"
+  },
+  "fourH-q2": {
+    "bytes": 7719724,
+    "sha256": "9b805b2a3aff3363971bd73d9771e182a829065640734623e47b3557f1fe0fc1",
+    "players": 4,
+    "bot": "H"
+  },
+  "fourH-q4": {
+    "bytes": 13864812,
+    "sha256": "330c1b7989bac184088e3e4898e19055a4011e904db892a45e069a174018d569",
+    "players": 4,
+    "bot": "H"
+  },
+  "fourH-q8": {
+    "bytes": 26154988,
+    "sha256": "e6ca17e748dd5d96560b3aa2dc58ae54889a301d80c090e7c8a2da74d7b47576",
+    "players": 4,
+    "bot": "H"
+  },
+  "three-q2": {
+    "bytes": 7657728,
+    "sha256": "07253cdce0cf6d53bba2e3dc85b6026fa54acc34d21bc4c563326be264c09044",
+    "players": 3,
+    "bot": "A"
+  },
+  "three-q4": {
+    "bytes": 13753792,
+    "sha256": "e525fee6f4617bb8c36d51bd489d8c162c57da815a0173edf268b49e2e5cba10",
+    "players": 3,
+    "bot": "A"
+  },
+  "three-q8": {
+    "bytes": 25945920,
+    "sha256": "e052b8d3a2d9dfa6c9d3fc6adcfbd1d7e0004b39a0022ad8ca4d4b64ea882665",
+    "players": 3,
+    "bot": "A"
+  }
+}

@@ -1,7 +1,7 @@
 {
   "name": "ahoshogi",
   "version": "0.1.0",
-  "description": "ブラウザとNode.jsで動く将棋・オセロのWASMエンジン",
+  "description": "ブラウザとNode.jsで動く将棋・オセロ・麻雀のWASMエンジン",
   "license": "(MIT AND GPL-3.0-only)",
   "author": "M.Nakanishi",
   "files": [
@@ -10,7 +10,8 @@
     "src",
     "tsconfig.json",
     "scripts/build.js",
-    "scripts/build-reversi.js"
+    "scripts/build-reversi.js",
+    "scripts/build-mahjong.js"
   ],
   "type": "module",
   "types": "./dist/index.d.ts",
@@ -26,6 +27,10 @@
     "#reversi-worker": {
       "node": "./dist/reversi/node.js",
       "default": "./dist/reversi/browser.js"
+    },
+    "#mahjong-transport": {
+      "node": "./dist/mahjong/node.js",
+      "default": "./dist/mahjong/browser.js"
     }
   },
   "exports": {
@@ -36,6 +41,10 @@
     "./reversi": {
       "types": "./dist/reversi/index.d.ts",
       "default": "./dist/reversi/index.js"
+    },
+    "./mahjong": {
+      "types": "./dist/mahjong/index.d.ts",
+      "default": "./dist/mahjong/index.js"
     }
   },
   "scripts": {
@@ -50,7 +59,8 @@
     "pretest": "npm run build",
     "build:engines": "bash scripts/build-engines.sh",
     "build:reversi": "bash engine/reversi/build.sh && tsc -p tsconfig.json && node scripts/build-reversi.js",
-    "build:pages": "bash engine/mini/build.sh && bash engine/reversi/build.sh && tsc -p tsconfig.json && node scripts/build.js --pages && vite build --config demo/vite.config.js && node scripts/check-pages.js"
+    "build:pages": "bash engine/mini/build.sh && bash engine/reversi/build.sh && bash engine/mahjong/build.sh --all-models && tsc -p tsconfig.json && node scripts/build.js --pages && vite build --config demo/vite.config.js && node scripts/check-pages.js",
+    "build:mahjong": "bash engine/mahjong/build.sh && tsc -p tsconfig.json && node scripts/build-mahjong.js"
   },
   "dependencies": {
     "tsshogi": "2.3.4"

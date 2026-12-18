@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#101e19" />
+    <meta name="description" content="Miai MahjongのAIで麻雀の着手候補を確認できます。" />
+    <title>麻雀の局面解析 | ahoshogi</title>
+    <link rel="stylesheet" href="../style.css" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="top">
+        <a class="brand" href="../"><span class="brand-icon" aria-hidden="true"></span> ahoshogi</a>
+        <nav aria-label="ほかのデモ"><a href="../">オセロ</a> · <a href="../shogi/">将棋</a></nav>
+      </header>
+      <main>
+        <div class="intro">
+          <span class="eyebrow">ブラウザで試す</span>
+          <h1>麻雀の局面解析</h1>
+          <p>
+            サンプル局面やMJAIのイベントを読み込み、AIの着手候補を表示します。対局画面ではありません。
+          </p>
+        </div>
+        <div class="mahjong-layout">
+          <form class="panel mahjong-panel" id="mahjong-form">
+            <h2>解析する局面</h2>
+            <fieldset id="mahjong-settings">
+              <div class="mahjong-settings">
+                <label
+                  >モデル
+                  <select id="mahjong-model">
+                    <option value="four" selected>四麻</option>
+                    <option value="three">三麻</option>
+                    <option value="fourH">四麻 H</option>
+                  </select>
+                </label>
+                <label
+                  >重み
+                  <select id="mahjong-bits">
+                    <option value="4" selected>4ビット（約14 MB）</option>
+                    <option value="2">2ビット（約8 MB）</option>
+                    <option value="8">8ビット（約26 MB）</option>
+                  </select>
+                </label>
+                <label
+                  >視点の席
+                  <select id="mahjong-seat">
+                    <option value="0" selected>0</option>
+                    <option value="1">1</option>
+                    <option value="2">2</option>
+                    <option value="3">3</option>
+                  </select>
+                </label>
+              </div>
+              <label class="mahjong-events"
+                >MJAIイベント
+                <textarea
+                  id="mahjong-events"
+                  rows="10"
+                  spellcheck="false"
+                  aria-describedby="mahjong-help"
+                  required
+                ></textarea>
+              </label>
+              <p class="mahjong-note" id="mahjong-help">
+                JSON配列、または1行につき1イベント。選んだ席の手牌が見えるログを使い、候補を知りたいツモや相手の打牌で止めてください。
+              </p>
+              <div class="actions">
+                <button id="mahjong-run" type="submit" class="accent">着手を調べる</button>
+                <button id="mahjong-sample" type="button">サンプルに戻す</button>
+              </div>
+            </fieldset>
+          </form>
+          <section class="panel mahjong-panel" aria-labelledby="mahjong-result-heading">
+            <h2 id="mahjong-result-heading">着手候補</h2>
+            <p id="mahjong-status" role="status" aria-live="polite" data-phase="idle">
+              サンプルをそのまま解析できます。
+            </p>
+            <ol id="mahjong-candidates" class="mahjong-candidates" hidden></ol>
+            <details id="mahjong-detail" class="help" hidden>
+              <summary>解析結果（JSON）</summary>
+              <pre id="mahjong-result"></pre>
+            </details>
+          </section>
+        </div>
+      </main>
+      <footer class="mahjong-footer">
+        <span
+          >モデル: <a href="https://riichi.miai.moe/">Miai Mahjong by nanomena</a>（量子化版）</span
+        >
+        <a href="../models/mahjong/v2612/MODEL-LICENSE.txt">モデルのライセンス</a>
+      </footer>
+    </div>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

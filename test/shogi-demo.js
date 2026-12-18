@@ -66,6 +66,16 @@ try {
 
     const origin = new URL(server.resolvedUrls.local[0]).origin;
     await page.goto(new URL("shogi/", new URL(base, origin)).href);
+    const navigation = page.locator(".top > nav");
+    assert.equal(await navigation.getAttribute("aria-label"), "ほかのデモ");
+    assert.equal(
+      await navigation.getByRole("link", { name: "オセロへ" }).getAttribute("href"),
+      "../",
+    );
+    assert.equal(
+      await navigation.getByRole("link", { name: "麻雀へ" }).getAttribute("href"),
+      "../mahjong/",
+    );
     assert.equal(await page.evaluate(() => globalThis.crossOriginIsolated), false);
     const board = page.locator("#shogi-board");
     const squares = board.locator(".shogi-square");

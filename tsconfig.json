@@ -13,9 +13,11 @@
     "paths": {
       "#worker": ["./src/browser.ts"],
       "#yaneuraou": ["./src/yaneuraou/browser.ts"],
-      "#reversi-worker": ["./src/reversi/browser.ts"]
+      "#reversi-worker": ["./src/reversi/browser.ts"],
+      "#mahjong-transport": ["./src/mahjong/browser.ts"]
     },
-    "moduleResolution": "Bundler"
+    "moduleResolution": "Bundler",
+    "resolveJsonModule": true
   },
   "include": ["src"]
 }

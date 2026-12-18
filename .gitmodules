@@ -6,3 +6,7 @@
 	path = engine/yaneuraou/upstream
 	url = https://github.com/yaneurao/YaneuraOu.git
 	shallow = true
+[submodule "engine/mahjong/upstream"]
+	path = engine/mahjong/upstream
+	url = https://github.com/nanomena/mikiri.git
+	shallow = true
