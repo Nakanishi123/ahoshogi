@@ -1,4 +1,5 @@
 import { createMahjongEngine } from "ahoshogi/mahjong";
+import { actionLabel } from "./action-label.js";
 
 const byId = (id) => document.getElementById(`mahjong-${id}`);
 const form = byId("form");
@@ -12,22 +13,6 @@ const candidates = byId("candidates");
 const detail = byId("detail");
 const result = byId("result");
 const formatProb = new Intl.NumberFormat("ja-JP", { style: "percent", maximumFractionDigits: 1 });
-const moves = {
-  dahai: "打牌",
-  reach: "リーチ",
-  reach_dahai: "リーチ",
-  chi: "チー",
-  pon: "ポン",
-  ankan: "暗槓",
-  kakan: "加槓",
-  daiminkan: "大明槓",
-  hora: "和了",
-  nukidora: "抜きドラ",
-  ryukyoku: "流局",
-  none: "見送り",
-};
-const honors = { E: "東", S: "南", W: "西", N: "北", P: "白", F: "發", C: "中" };
-const suits = { m: "萬", p: "筒", s: "索" };
 let sampleText = "";
 
 function loadSample() {
@@ -71,20 +56,6 @@ function parseEvents(text) {
     throw new Error("各イベントに type が必要です。");
   }
   return events;
-}
-
-function tileLabel(tile) {
-  if (Object.hasOwn(honors, tile)) return honors[tile];
-  const match = /^([1-9])([mps])(r?)$/.exec(tile);
-  if (!match) return tile;
-  return `${match[3] ? "赤" : ""}${match[1]}${suits[match[2]]}`;
-}
-
-function actionLabel(candidate) {
-  const action = candidate.mjai;
-  if (!action || typeof action.type !== "string") return candidate.label;
-  const name = Object.hasOwn(moves, action.type) ? moves[action.type] : action.type;
-  return typeof action.pai === "string" ? `${name}：${tileLabel(action.pai)}` : name;
 }
 
 function resetOutput(message, phase) {
