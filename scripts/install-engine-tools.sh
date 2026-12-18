@@ -13,5 +13,5 @@ install_emsdk() {
   "$dir/emsdk" install "$version"
 }
 # Different releases replace the same upstream/ directory; never share a checkout.
-install_emsdk "${EMSDK_BROWSER_ROOT:-$PWD/.work/emsdk/browser}" "$YANE_BROWSER_EMSDK"
-install_emsdk "${EMSDK_NODE_ROOT:-$PWD/.work/emsdk/node}" "$YANE_NODE_EMSDK"
+install_emsdk "${EMSDK_BROWSER_ROOT:-$PWD/.work/emsdk/browser-$YANE_BROWSER_EMSDK}" "$YANE_BROWSER_EMSDK"
+install_emsdk "${EMSDK_NODE_ROOT:-$PWD/.work/emsdk/node-$YANE_NODE_EMSDK}" "$YANE_NODE_EMSDK"

@@ -18,8 +18,8 @@ case "${1:-browser}" in
   *) echo "expected node or browser" >&2; exit 1 ;;
 esac
 # SDK releases use independent directories; activation is confined to this build.
-if [[ -z "$sdk" && -n "$default_sdk" && -x "$default_sdk/$target/emsdk" ]]; then
-  sdk="$default_sdk/$target"
+if [[ -z "$sdk" && -n "$default_sdk" && -x "$default_sdk/$target-$version/emsdk" ]]; then
+  sdk="$default_sdk/$target-$version"
 fi
 if [[ -n "$sdk" ]]; then
   if [[ "$sdk" != /* ]]; then sdk="$caller_cwd/$sdk"; fi
