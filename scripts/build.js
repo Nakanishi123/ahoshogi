@@ -76,3 +76,4 @@ if (!process.argv.includes("--pages")) {
 }
 
 await import("./build-reversi.js");
+await import("./build-mahjong.js");

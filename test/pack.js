@@ -16,6 +16,13 @@ for (const file of [
   "dist/index.js",
   "dist/index.d.ts",
   "dist/reversi/index.js",
+  "dist/mahjong/index.js",
+  "dist/mahjong/index.d.ts",
+  "dist/mahjong/sdk/mikiri.wasm",
+  "dist/mahjong/models/three-q4.mikiriq",
+  "dist/mahjong/models/four-q4.mikiriq",
+  "dist/mahjong/models/fourH-q4.mikiriq",
+  "licenses/MIAI-MODEL-LICENSE.txt",
   "dist/reversi/index.d.ts",
   "dist/reversi/browser.js",
   "dist/reversi/node.js",
@@ -64,7 +71,7 @@ for (const entry of readdirSync(source, { recursive: true, withFileTypes: true }
 for (const file of files) {
   assert.match(
     file,
-    /^(?:dist\/|licenses\/|src\/|scripts\/build(?:-reversi)?\.js$|tsconfig\.json$|README\.md$|LICENSE$|package\.json$)/,
+    /^(?:dist\/|licenses\/|src\/|scripts\/build(?:-reversi|-mahjong)?\.js$|tsconfig\.json$|README\.md$|LICENSE$|package\.json$)/,
   );
   assert.ok(!file.endsWith("/package.json"), file);
 }

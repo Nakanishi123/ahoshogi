@@ -4,3 +4,4 @@ dist/
 artifacts/
 *.tgz
 *.local.ka2
+__pycache__/
