@@ -17,5 +17,6 @@ for patch in "$root"/engine/yaneuraou/patches/*.patch; do
 done
 cp engine/yaneuraou/{README.md,build.sh} engine/toolchains.env "$bundle/"
 printf '%s\n' "$rev" > "$bundle/upstream-revision.txt"
+chmod 0755 "$bundle"
 rm -rf "$out"
 mv "$bundle" "$out"
