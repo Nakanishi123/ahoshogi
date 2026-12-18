@@ -17,7 +17,11 @@ try {
     const page = await browser.newPage({ viewport: { width: 360, height: 800 }, hasTouch: true });
     const paths = [];
     const errors = [];
-    page.context().on("request", (req) => paths.push(new URL(req.url()).pathname));
+    page.context().on("request", (req) => {
+      const url = new URL(req.url());
+      if (url.origin !== new URL(base).origin) errors.push(req.url());
+      paths.push(url.pathname);
+    });
     page.on("pageerror", (err) => errors.push(err.message));
     await page.addInitScript(() => {
       let seed = 3;

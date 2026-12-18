@@ -96,7 +96,6 @@ form.addEventListener("submit", async (event) => {
       seat: Number(seat.value),
       backend: "wasm",
       topK: 5,
-      modelBaseUrl: new URL("../models/mahjong/v2612/", location.href),
     });
     const analysis = await engine.feed(events, { withOutcome: true });
     status.dataset.phase = "done";
