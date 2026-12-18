@@ -177,7 +177,7 @@ small,
   padding: 0.6rem;
   line-height: 1.8;
 }
-#center b {
+#center > b {
   color: var(--accent);
   font-size: 1.1rem;
 }
@@ -470,7 +470,7 @@ dialog h2 {
     font-size: 0.75rem;
     padding: 0.35rem;
   }
-  #center b {
+  #center > b {
     font-size: 0.9rem;
   }
   .name,
