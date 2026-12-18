@@ -276,6 +276,7 @@ fn host_stop() -> bool {
 struct Search<'a> {
     model: &'a Model,
     nodes: u32,
+    stop_tick: u8,
     limit: u32,
     stop: fn() -> bool,
 }
@@ -291,11 +292,12 @@ impl Search<'_> {
     #[inline]
     fn visit(&mut self) -> Option<()> {
         if (self.limit != 0 && self.nodes >= self.limit)
-            || ((self.nodes & 255) == 0 && (self.stop)())
+            || (self.stop_tick == 0 && (self.stop)())
         {
             return None;
         }
         self.nodes = self.nodes.saturating_add(1);
+        self.stop_tick = self.stop_tick.wrapping_add(1);
         Some(())
     }
 
@@ -383,6 +385,7 @@ fn run_search(
     let mut state = Search {
         model,
         nodes: 0,
+        stop_tick: 0,
         limit: node_limit,
         stop,
     };
@@ -564,6 +567,22 @@ mod tests {
         assert_eq!(stopped.depth, 0);
         assert_ne!(moves(INITIAL.p, INITIAL.o) & (1 << stopped.best), 0);
         assert!(!stopped.exact);
+    }
+
+    #[test]
+    fn stopping_is_polled_after_node_count_saturates() {
+        let m = model();
+        let mut search = Search {
+            model: &m,
+            nodes: u32::MAX - 1,
+            stop_tick: 254,
+            limit: 0,
+            stop: || true,
+        };
+        assert!(search.visit().is_some());
+        assert!(search.visit().is_some());
+        assert_eq!(search.nodes, u32::MAX);
+        assert!(search.visit().is_none());
     }
 
     #[test]
