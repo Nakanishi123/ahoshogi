@@ -15,6 +15,7 @@ import { guardMove } from "./tactics.js";
 export { levels, skillLevels } from "./skill.js";
 export { models, loadModel } from "./models.js";
 export type * from "./types.js";
+export * from "./reversi/index.js";
 
 /** Load the bundled YaneuraOu backend only when selected. */
 export const yaneuraou: Backend = async (options) => {

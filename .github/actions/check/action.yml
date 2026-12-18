@@ -15,12 +15,18 @@ runs:
         JOBS: "2"
         CARGO_BUILD_JOBS: "2"
       run: npm run build:engines
+    - name: オセロのRust単体テスト
+      shell: bash
+      run: |
+        source engine/toolchains.env
+        CARGO_TARGET_DIR="$PWD/.work/cargo-target" cargo "+$MINI_RUST_VERSION" test --locked --manifest-path engine/reversi/Cargo.toml
     - name: Run Node and TypeScript checks
       shell: bash
       run: |
         npm run lint
         npm run format:check
         npm test
+        node engine/reversi/check-wasm.mjs
         npx --no-install tsc --ignoreConfig --strict --module NodeNext --moduleResolution NodeNext --target ES2022 --noEmit test/consumer.ts
         node test/consumer.ts
     - name: Run browser checks

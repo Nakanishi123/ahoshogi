@@ -1,7 +1,7 @@
 {
   "name": "ahoshogi",
   "version": "0.1.0",
-  "description": "Local shogi analysis for browsers and Node.js, with KA2 WASM and interchangeable USI engines",
+  "description": "ブラウザとNode.jsで動く将棋・オセロのWASMエンジン",
   "license": "(MIT AND GPL-3.0-only)",
   "author": "M.Nakanishi",
   "files": [
@@ -9,7 +9,8 @@
     "licenses",
     "src",
     "tsconfig.json",
-    "scripts/build.js"
+    "scripts/build.js",
+    "scripts/build-reversi.js"
   ],
   "type": "module",
   "types": "./dist/index.d.ts",
@@ -21,12 +22,20 @@
     "#yaneuraou": {
       "node": "./dist/yaneuraou/node.js",
       "default": "./dist/yaneuraou/browser.js"
+    },
+    "#reversi-worker": {
+      "node": "./dist/reversi/node.js",
+      "default": "./dist/reversi/browser.js"
     }
   },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./reversi": {
+      "types": "./dist/reversi/index.d.ts",
+      "default": "./dist/reversi/index.js"
     }
   },
   "scripts": {
@@ -35,11 +44,13 @@
     "test": "node --test test/*.test.js",
     "test:pack": "node test/pack.js",
     "test:browser": "node test/run-browser.js",
-    "lint": "oxlint --deny-warnings src scripts test",
+    "lint": "oxlint --deny-warnings src scripts test demo",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
     "pretest": "npm run build",
-    "build:engines": "bash scripts/build-engines.sh"
+    "build:engines": "bash scripts/build-engines.sh",
+    "build:reversi": "bash engine/reversi/build.sh && tsc -p tsconfig.json && node scripts/build-reversi.js",
+    "build:pages": "bash engine/mini/build.sh && bash engine/reversi/build.sh && tsc -p tsconfig.json && node scripts/build.js --pages && vite build --config demo/vite.config.js && node scripts/check-pages.js"
   },
   "dependencies": {
     "tsshogi": "2.3.4"

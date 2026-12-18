@@ -15,6 +15,13 @@ for (const file of [
   "LICENSE",
   "dist/index.js",
   "dist/index.d.ts",
+  "dist/reversi/index.js",
+  "dist/reversi/index.d.ts",
+  "dist/reversi/browser.js",
+  "dist/reversi/node.js",
+  "dist/assets/reversi-wasm.asset.js",
+  "dist/assets/reversi-model.asset.js",
+  "dist/assets/reversi-worker.asset.js",
   "dist/assets/worker.asset.js",
   "dist/assets/engine.asset.js",
   "dist/assets/scaled.asset.js",
@@ -57,7 +64,7 @@ for (const entry of readdirSync(source, { recursive: true, withFileTypes: true }
 for (const file of files) {
   assert.match(
     file,
-    /^(?:dist\/|licenses\/|src\/|scripts\/build\.js$|tsconfig\.json$|README\.md$|LICENSE$|package\.json$)/,
+    /^(?:dist\/|licenses\/|src\/|scripts\/build(?:-reversi)?\.js$|tsconfig\.json$|README\.md$|LICENSE$|package\.json$)/,
   );
   assert.ok(!file.endsWith("/package.json"), file);
 }

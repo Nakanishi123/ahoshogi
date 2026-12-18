@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#101e19" />
+    <meta name="description" content="ブラウザで遊べる、軽量なオセロAIとの対局デモ。" />
+    <title>オセロ対局 | ahoshogi</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="top">
+        <div class="brand"><span class="brand-icon" aria-hidden="true"></span> ahoshogi</div>
+        <a href="https://github.com/Nakanishi123/ahoshogi"
+          >GitHub <span aria-hidden="true">↗</span></a
+        >
+      </header>
+      <main>
+        <div class="intro">
+          <span class="eyebrow">盤上ゲーム</span>
+          <nav class="game-nav" aria-label="ゲーム選択">
+            <span aria-current="page">オセロ</span><a href="./shogi/">将棋</a>
+          </nav>
+          <h1>オセロ対局</h1>
+          <p>あなたは黒、AIは白。置けるマスに点が出ます。</p>
+        </div>
+        <div class="layout">
+          <section class="table" aria-label="対局盤">
+            <div class="files" aria-hidden="true">
+              <span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span
+              ><span>G</span><span>H</span>
+            </div>
+            <div class="ranks" aria-hidden="true">
+              <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span
+              ><span>7</span><span>8</span>
+            </div>
+            <div
+              id="board"
+              class="board"
+              role="grid"
+              aria-label="オセロの盤面"
+              aria-describedby="board-help"
+            ></div>
+          </section>
+          <aside class="panel" aria-label="対局の状況">
+            <div class="scores">
+              <div class="player">
+                <span class="score-disc dark" aria-hidden="true"></span>
+                <span>あなた <small>黒</small></span>
+                <strong id="black-score" aria-label="黒の石の数">2</strong>
+              </div>
+              <div class="player">
+                <span class="score-disc light" aria-hidden="true"></span>
+                <span>AI <small>白</small></span>
+                <strong id="white-score" aria-label="白の石の数">2</strong>
+              </div>
+            </div>
+            <div class="turn-panel">
+              <p class="turn-label">対局状況</p>
+              <p
+                id="status"
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
+                data-phase="loading"
+              >
+                AIを準備しています…
+              </p>
+            </div>
+            <div class="actions">
+              <button id="pass" type="button" class="accent" hidden>パスする</button>
+              <button id="reset" type="button">最初から</button>
+            </div>
+            <p id="board-help" class="help">
+              矢印キーで移動し、Enterで石を置けます。置けない場合はパスです。
+            </p>
+          </aside>
+        </div>
+      </main>
+      <footer>AIの探索はこのブラウザ内で動きます。<span>WASM · ahoshogi/reversi</span></footer>
+      <noscript>遊ぶにはJavaScriptを有効にしてください。</noscript>
+    </div>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
