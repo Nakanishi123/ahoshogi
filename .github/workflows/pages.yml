@@ -37,6 +37,7 @@ jobs:
         with:
           name: reversi-preview
           path: .work/pages
+          include-hidden-files: true
           if-no-files-found: error
       - name: Prepare the Pages artifact
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
