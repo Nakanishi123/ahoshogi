@@ -37,6 +37,7 @@ function entryFiles(htmlPath) {
 const reversi = entryFiles("index.html");
 const shogi = entryFiles("shogi/index.html");
 const mahjong = entryFiles("mahjong/index.html");
+const cpu = entryFiles("mahjong/cpu/index.html");
 for (const files of [shogi, reversi]) {
   assert.ok(
     ![...files].some((file) => /mikiri|mahjong|\.mikiriq/i.test(file)),
@@ -44,7 +45,7 @@ for (const files of [shogi, reversi]) {
   );
 }
 assert.ok(
-  ![...mahjong].some((file) => /reversi-(?:model|wasm)|micro\.asset/.test(file)),
+  ![...mahjong, ...cpu].some((file) => /reversi-(?:model|wasm)|micro\.asset/.test(file)),
   "麻雀に将棋・オセロの重みが混ざっています",
 );
 const models = JSON.parse(readFileSync("src/mahjong/models.json", "utf8"));

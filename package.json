@@ -66,6 +66,7 @@
     "tsshogi": "2.3.4"
   },
   "devDependencies": {
+    "@kobalab/majiang-core": "1.4.1",
     "@types/node": "22.20.8",
     "oxfmt": "0.83.0",
     "oxlint": "1.98.0",

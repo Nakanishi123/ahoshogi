@@ -19,6 +19,10 @@ export default defineConfig({
           const name = key + ".mikiriq";
           cpSync(at("../.work/engines/mahjong/models/" + name), target + name);
         }
+        cpSync(
+          at("../node_modules/@kobalab/majiang-core/LICENSE"),
+          at("../.work/pages/mahjong/cpu/LICENSE.txt"),
+        );
         cpSync(at("../licenses/MIAI-MODEL-LICENSE.txt"), target + "MODEL-LICENSE.txt");
         writeFileSync(
           target + "NOTICE.txt",
@@ -49,6 +53,7 @@ export default defineConfig({
         reversi: at("./index.html"),
         shogi: at("./shogi/index.html"),
         mahjong: at("./mahjong/index.html"),
+        mahjongCpu: at("./mahjong/cpu/index.html"),
       },
     },
   },
