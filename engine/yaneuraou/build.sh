@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run from a checkout or from the corresponding-source bundle in the npm package.
 set -euo pipefail
+caller_cwd="$PWD"
 cd "$(dirname "$0")"
 default_sdk=""
 default_out="$PWD/wasm"
@@ -21,11 +22,14 @@ if [[ -z "$sdk" && -n "$default_sdk" && -x "$default_sdk/$target/emsdk" ]]; then
   sdk="$default_sdk/$target"
 fi
 if [[ -n "$sdk" ]]; then
+  if [[ "$sdk" != /* ]]; then sdk="$caller_cwd/$sdk"; fi
   "$sdk/emsdk" activate "$version"
   source "$sdk/emsdk_env.sh"
 fi
 em++ --version | grep -F "$version" >/dev/null || { echo "Expected emsdk $version" >&2; exit 1; }
-out="$(realpath -m "${2:-$default_out}/$target")"
+out_root="${2:-$default_out}"
+if [[ "$out_root" != /* ]]; then out_root="$caller_cwd/$out_root"; fi
+out="$(realpath -m "$out_root/$target")"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 cp -R source tools "$work/"
