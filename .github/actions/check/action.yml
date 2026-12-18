@@ -21,6 +21,7 @@ runs:
         npm run lint
         npm run format:check
         npm test
+        node engine/reversi/check-wasm.mjs
         npx --no-install tsc --ignoreConfig --strict --module NodeNext --moduleResolution NodeNext --target ES2022 --noEmit test/consumer.ts
         node test/consumer.ts
     - name: Run browser checks

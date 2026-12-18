@@ -72,3 +72,5 @@ for (const [name, source] of [
   rmSync(dest, { recursive: true, force: true });
   cpSync(source, dest, { recursive: true });
 }
+
+await import("./build-reversi.js");

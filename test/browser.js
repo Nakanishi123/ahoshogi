@@ -101,6 +101,11 @@ window.search = async (name,useYaneuraOu) => {
   // Workers Static Assets limits each deployed file independently.
   let largest = 0;
   for (const chunk of built.output) {
+    if (chunk.type === "chunk")
+      assert.ok(
+        !chunk.moduleIds.some((id) => /\/dist\/(?:reversi\/|assets\/reversi-)/.test(id)),
+        "a shogi-only consumer must not bundle the Reversi engine",
+      );
     const { size } = statSync(root + "/dist/" + chunk.fileName);
     assert.ok(size <= 25 * 1024 * 1024, chunk.fileName + " exceeds 25 MiB");
     largest = Math.max(largest, size);

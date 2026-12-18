@@ -84,3 +84,34 @@ npm run test:pack
 ## License
 
 標準エンジンと共通APIは [MIT](LICENSE)。やねうら王の [本体・WASM](engine/yaneuraou/) と [接続コード](src/yaneuraou/) は [GPLv3](engine/yaneuraou/LICENSE) です。モデルなどの表示は [licenses](licenses/) にあります。
+
+## オセロ（Reversi）
+
+同じ `ahoshogi` パッケージにオセロ用のWASMエンジンが入っています。オセロだけなら
+`ahoshogi/reversi` を使うと、将棋側のWASM・モデルは読み込みません。
+
+```ts
+import { createReversiEngine, initialReversiPosition } from "ahoshogi/reversi";
+
+const engine = await createReversiEngine();
+try {
+  const { move } = await engine.search({ position: initialReversiPosition(), depth: 5 });
+  console.log(move); // a1 = 0、h8 = 63。打てないときは null
+} finally {
+  engine.dispose();
+}
+```
+
+評価には、Edaxの手候補のスコアで追加学習した131,370バイトの試作重みを使います。
+Edax本体やその重みを利用時に読み込むことはありません。
+試作の探索と評価器のWASM移植で、kuroobi本体を含むわけではありません。
+
+### GitHub Pagesのオセロデモ
+
+`npm ci` と `wasm32-unknown-unknown` を入れた固定Rustツールチェーンで
+`npm run build:pages` を実行すると、オセロのみの静的サイトが `.work/pages/` にできます。
+既存の将棋用エンジン、Emscripten、サーバー、クロスオリジン隔離ヘッダーは不要です。
+
+- PRの `Reversi demo (GitHub Pages)` は実ブラウザで1局面を試し、`reversi-preview` を保存します。PRから公開はしません。
+- 公開する場合は、マージ後に **Settings → Pages → Build and deployment → Source → GitHub Actions** を選び、**Actions → Reversi demo (GitHub Pages) → Run workflow** を `main` で実行してください。npm公開とは別の操作です。
+- 手元では `npx vite preview demo --outDir ../.work/pages` でも試せます。
