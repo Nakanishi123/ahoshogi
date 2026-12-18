@@ -1,0 +1,30 @@
+name: Build and test ahoshogi
+description: Rebuild pinned WASM engines and test the checkout
+runs:
+  using: composite
+  steps:
+    - name: Install npm dependencies
+      shell: bash
+      run: npm ci --ignore-scripts --no-audit --no-fund
+    - name: Install pinned engine toolchains
+      shell: bash
+      run: bash scripts/install-engine-tools.sh
+    - name: Build WASM from source
+      shell: bash
+      env:
+        JOBS: "2"
+        CARGO_BUILD_JOBS: "2"
+      run: npm run build:engines
+    - name: Run Node and TypeScript checks
+      shell: bash
+      run: |
+        npm run lint
+        npm run format:check
+        npm test
+        npx --no-install tsc --ignoreConfig --strict --module NodeNext --moduleResolution NodeNext --target ES2022 --noEmit test/consumer.ts
+        node test/consumer.ts
+    - name: Run browser checks
+      shell: bash
+      run: |
+        npx --no-install playwright install --with-deps chromium webkit
+        npm run test:browser

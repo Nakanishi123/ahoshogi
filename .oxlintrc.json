@@ -2,12 +2,5 @@
   "categories": {
     "correctness": "error"
   },
-  "ignorePatterns": [
-    "assets/**",
-    "**/dist/**",
-    "engine/yaneuraou/bin/**",
-    "engine/yaneuraou/source/**",
-    "engine/yaneuraou/tools/**",
-    ".work/**"
-  ]
+  "ignorePatterns": ["assets/**", "**/dist/**", "engine/*/upstream/**", ".work/**"]
 }

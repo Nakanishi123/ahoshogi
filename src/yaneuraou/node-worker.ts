@@ -6,7 +6,7 @@ process.on("disconnect", () => process.exit());
 process.on(
   "message",
   bridge(
-    ({ width }) => require("../../engine/yaneuraou/bin/node/" + width + "/yaneuraou.cjs")(),
+    ({ width }) => require("./native/" + width + "/yaneuraou.cjs")(),
     (line) => process.send!(line),
   ),
 );

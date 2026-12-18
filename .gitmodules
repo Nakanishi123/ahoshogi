@@ -1,0 +1,8 @@
+[submodule "engine/mini/upstream"]
+	path = engine/mini/upstream
+	url = https://github.com/nyoki-mtl/rsshogi-nnue-mini.git
+	shallow = true
+[submodule "engine/yaneuraou/upstream"]
+	path = engine/yaneuraou/upstream
+	url = https://github.com/yaneurao/YaneuraOu.git
+	shallow = true

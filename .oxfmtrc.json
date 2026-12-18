@@ -4,12 +4,11 @@
     "licenses/**",
     "**/dist/**",
     "**/node_modules/**",
-    "engine/yaneuraou/bin/**",
-    "engine/yaneuraou/source/**",
-    "engine/yaneuraou/tools/**",
     "**/package-lock.json",
     ".work/**",
-    "artifacts/**"
+    "artifacts/**",
+    "engine/*/upstream/**",
+    "engine/*/patches/**"
   ],
   "printWidth": 100,
   "semi": true
