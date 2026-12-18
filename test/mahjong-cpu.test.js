@@ -239,7 +239,18 @@ test("ふつうは近い候補でのみ揺らぎ、和了と明確な一位を�
     rankedChoice(legal, top, "strong", () => 0.99),
     legal[0],
   );
+  const close = [0.36, 0.28, 0.18, 0.1, 0.08].map((prob, i) => ({ prob, mjai: legal[i] }));
+  assert.equal(
+    rankedChoice(legal, close, "normal", () => 0.99),
+    legal[3],
+  );
+  const distant = [0.74, 0.21, 0.05].map((prob, i) => ({ prob, mjai: legal[i] }));
+  assert.equal(
+    rankedChoice(legal, distant, "normal", () => 0.99),
+    legal[1],
+  );
   top[0].prob = 0.9;
+  top[1].prob = 0.1;
   assert.equal(
     rankedChoice(legal, top, "normal", () => 0.99),
     legal[0],

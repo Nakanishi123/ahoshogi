@@ -49,7 +49,7 @@ export function rankedChoice(legal, candidates, level, random = Math.random) {
   const win = legal.find((a) => a.type === "hora");
   if (win) return win;
   if (first.prob >= 0.8) return first.action;
-  const close = ranked.slice(0, 3).filter((c) => c.prob >= first.prob * 0.15);
+  const close = ranked.slice(0, 4).filter((c) => c.prob >= first.prob * 0.08);
   return close[Math.floor(random() * close.length)]?.action ?? first.action;
 }
 
